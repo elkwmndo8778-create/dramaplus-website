@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 185 44" fill="none" direction="rtl">
+  <defs>
+    <linearGradient id="dpSilverGradAr" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="65%" stop-color="#E6E9F2" />
+      <stop offset="100%" stop-color="#B8C0D4" />
+    </linearGradient>
+    <linearGradient id="dpRedOrangeGradAr" x1="100%" y1="15%" x2="0%" y2="85%">
+      <stop offset="0%" stop-color="#E61E32" />
+      <stop offset="50%" stop-color="#F24C27" />
+      <stop offset="100%" stop-color="#FF7E1D" />
+    </linearGradient>
+  </defs>
+  <text
+    x="182"
+    y="33"
+    text-anchor="start"
+    font-family="'IBM Plex Sans Arabic', 'Outfit', sans-serif"
+    font-size="32"
+    font-weight="700"
+  >
+    <tspan fill="url(#dpSilverGradAr)">دراما</tspan>
+    <tspan dx="-6" fill="url(#dpRedOrangeGradAr)">بلس</tspan>
+  </text>
+</svg>

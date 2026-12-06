@@ -1,0 +1,33 @@
+{
+  "name": "Drama Plus",
+  "short_name": "Drama Plus",
+  "description": "Drama Plus — Digital Short-Drama Distribution & Streaming Platform headquartered in Kuwait City.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070506",
+  "theme_color": "#070506",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Drama Plus — Digital Short-Drama Distribution & Streaming Platform",
+  "description": "Headquartered in Kuwait City, Drama Plus partners with production companies and rights holders to license, localize, and stream premium short-form serialized dramas across MENA and global markets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

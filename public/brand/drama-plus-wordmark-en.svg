@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 44" fill="none">
+  <defs>
+    <linearGradient id="dpSilverGradEn" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="65%" stop-color="#E6E9F2" />
+      <stop offset="100%" stop-color="#B8C0D4" />
+    </linearGradient>
+    <linearGradient id="dpRedOrangeGradEn" x1="0%" y1="15%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#E61E32" />
+      <stop offset="50%" stop-color="#F24C27" />
+      <stop offset="100%" stop-color="#FF7E1D" />
+    </linearGradient>
+  </defs>
+  <text
+    x="2"
+    y="33"
+    font-family="'Outfit', 'Plus Jakarta Sans', sans-serif"
+    font-size="33"
+    font-weight="700"
+    letter-spacing="-0.02em"
+  >
+    <tspan fill="url(#dpSilverGradEn)">Drama</tspan>
+    <tspan dx="8" fill="url(#dpRedOrangeGradEn)">Plus</tspan>
+  </text>
+</svg>
