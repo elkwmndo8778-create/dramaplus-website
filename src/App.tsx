@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Smartphone, X } from 'lucide-react';
 import { GenreKey, Language, PageRoute } from './types/drama';
 import { SAMPLE_CATALOG } from './data/catalog';
+import { UI_TEXT } from './data/translations';
 import { TopBar } from './components/TopBar';
 import { Footer } from './components/Footer';
 import {
@@ -22,30 +23,132 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { LegalPage } from './pages/LegalPage';
 
+const LANG_STORAGE_KEY = 'drama_plus_lang';
+const ROUTE_STORAGE_KEY = 'drama_plus_route';
+const SERIES_STORAGE_KEY = 'drama_plus_series_id';
+const EPISODE_STORAGE_KEY = 'drama_plus_episode_num';
+const LEGAL_TAB_STORAGE_KEY = 'drama_plus_legal_tab';
+
+const VALID_ROUTES: PageRoute[] = [
+  'home',
+  'discover',
+  'details',
+  'watch',
+  'partnerships',
+  'about',
+  'contact',
+  'legal',
+];
+
+function getInitialLanguage(): Language {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'ar') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'ar';
+}
+
+function getInitialRoute(): PageRoute {
+  try {
+    const saved = window.localStorage.getItem(ROUTE_STORAGE_KEY) as PageRoute;
+    if (saved && VALID_ROUTES.includes(saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'home';
+}
+
+function getInitialSeriesId(): string {
+  try {
+    const saved = window.localStorage.getItem(SERIES_STORAGE_KEY);
+    if (saved && SAMPLE_CATALOG.some((s) => s.id === saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return SAMPLE_CATALOG[0].id;
+}
+
+function getInitialEpisodeNum(): number {
+  try {
+    const saved = Number(window.localStorage.getItem(EPISODE_STORAGE_KEY));
+    if (!Number.isNaN(saved) && saved >= 1) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 1;
+}
+
+function getInitialLegalTab(): 'privacy' | 'terms' {
+  try {
+    const saved = window.localStorage.getItem(LEGAL_TAB_STORAGE_KEY);
+    if (saved === 'privacy' || saved === 'terms') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'privacy';
+}
+
 export default function App() {
-  // Default to Arabic ('ar') with RTL layout to match the reference design immediately
-  const [lang, setLang] = useState<Language>('ar');
-  const [currentRoute, setCurrentRoute] = useState<PageRoute>('home');
-  const [selectedSeriesId, setSelectedSeriesId] = useState<string>(
-    SAMPLE_CATALOG[0].id
-  );
-  const [activeEpisodeNumber, setActiveEpisodeNumber] = useState<number>(1);
+  const [lang, setLang] = useState<Language>(getInitialLanguage);
+  const [currentRoute, setCurrentRoute] =
+    useState<PageRoute>(getInitialRoute);
+  const [selectedSeriesId, setSelectedSeriesId] =
+    useState<string>(getInitialSeriesId);
+  const [activeEpisodeNumber, setActiveEpisodeNumber] =
+    useState<number>(getInitialEpisodeNum);
   const [discoverInitialGenre, setDiscoverInitialGenre] =
     useState<GenreKey>('all');
   const [legalInitialSection, setLegalInitialSection] = useState<
     'privacy' | 'terms'
-  >('privacy');
+  >(getInitialLegalTab);
   const [isDownloadModalOpen, setIsDownloadModalOpen] =
     useState<boolean>(false);
   const [isMobilePreviewOpen, setIsMobilePreviewOpen] =
     useState<boolean>(false);
 
-  // Synchronize HTML dir ("rtl" / "ltr") and lang attributes for accessibility and SEO
+  // Synchronize HTML dir ("rtl" / "ltr"), lang attributes, and localStorage persistence
   useEffect(() => {
     const htmlEl = document.documentElement;
     htmlEl.lang = lang;
     htmlEl.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage errors
+    }
   }, [lang]);
+
+  // Persist current route, series, episode, and legal tab across page refreshes
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ROUTE_STORAGE_KEY, currentRoute);
+      window.localStorage.setItem(SERIES_STORAGE_KEY, selectedSeriesId);
+      window.localStorage.setItem(
+        EPISODE_STORAGE_KEY,
+        String(activeEpisodeNumber)
+      );
+      window.localStorage.setItem(LEGAL_TAB_STORAGE_KEY, legalInitialSection);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [
+    currentRoute,
+    selectedSeriesId,
+    activeEpisodeNumber,
+    legalInitialSection,
+  ]);
 
   // Synchronize document title per route and language
   useEffect(() => {
@@ -55,11 +158,11 @@ export default function App() {
 
     const routeTitles: Record<PageRoute, { en: string; ar: string }> = {
       home: {
-        en: 'Drama Plus — Digital Short-Drama Distribution & Streaming Platform',
+        en: 'Drama Plus — Exceptional Short Drama',
         ar: 'Drama Plus — دراما قصيرة استثنائية',
       },
       discover: {
-        en: 'Discover Short Dramas | Drama Plus',
+        en: 'Discover Series | Drama Plus',
         ar: 'استكشف المسلسلات | Drama Plus',
       },
       details: {
@@ -71,19 +174,19 @@ export default function App() {
         ar: `مشاهدة ${selectedSeries.title.ar} (الحلقة ${activeEpisodeNumber}) | Drama Plus`,
       },
       partnerships: {
-        en: 'Licensing & Distribution Partnerships | Drama Plus',
+        en: 'Partners & Production | Drama Plus',
         ar: 'بوابة الشركاء والإنتاج | Drama Plus',
       },
       about: {
-        en: 'About Drama Plus — Kuwait City Short-Drama Network',
+        en: 'App Features & About | Drama Plus',
         ar: 'مميزات التطبيق وعن المنصة | Drama Plus',
       },
       contact: {
-        en: 'Contact Licensing Desk (licensing@dramaplusapp.com) | Drama Plus',
+        en: 'Contact Licensing Desk | Drama Plus',
         ar: 'تواصل معنا | Drama Plus',
       },
       legal: {
-        en: 'Privacy Policy & Terms of Use | Drama Plus',
+        en: 'Privacy Policy & Terms of Service | Drama Plus',
         ar: 'سياسة الخصوصية وشروط الاستخدام | Drama Plus',
       },
     };
@@ -135,11 +238,13 @@ export default function App() {
 
   const activeSeries =
     SAMPLE_CATALOG.find((s) => s.id === selectedSeriesId) || SAMPLE_CATALOG[0];
+  const t = UI_TEXT[lang];
+  const isAr = lang === 'ar';
 
   return (
     <div
-      dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className="min-h-screen flex flex-col bg-[#070506] text-[#F5F2F2]"
+      dir={isAr ? 'rtl' : 'ltr'}
+      className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#070506] text-[#F5F2F2]"
     >
       <TopBar
         lang={lang}
@@ -150,27 +255,32 @@ export default function App() {
         onOpenMobilePreview={() => setIsMobilePreviewOpen(true)}
       />
 
-      {/* Quick Bar to Trigger Full Mobile Header & Footer Preview on Desktop Viewports */}
+      {/* Sub-Header Utility Bar: Explicit Demo Disclaimer + Mobile Language Toggle + Mobile Preview Trigger */}
       <div
-        dir="rtl"
-        className="bg-[#11060B] border-b border-[#280F18] px-4 py-2"
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="w-full bg-[#11060B] border-b border-[#280F18] px-3 sm:px-6 py-2.5"
       >
-        <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span className="text-[#C8CBD4]">
-            Drama Plus — دراما قصيرة استثنائية (مدينة الكويت، الكويت ·{' '}
-            <span dir="ltr" className="font-mono-tabular text-[#F87171]">
-              https://dramaplusapp.com
-            </span>
-            )
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsMobilePreviewOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#240B14] hover:bg-[#35101D] border border-[#4A1728] text-[#F87171] font-semibold transition-colors cursor-pointer"
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>معاينة الهيدر والفوتر على شاشة الهاتف</span>
-          </button>
+        <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <p className="text-[#D4C5C7] leading-relaxed">
+            {t.demoBanner}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="md:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#181218] hover:bg-[#241A24] border border-[#342634] text-white font-semibold transition-colors cursor-pointer"
+            >
+              <span>{t.nav.switchLang}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsMobilePreviewOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#240B14] hover:bg-[#35101D] border border-[#4A1728] text-[#F87171] font-semibold transition-colors cursor-pointer"
+            >
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.nav.mobilePreviewBtn}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -245,6 +355,7 @@ export default function App() {
 
       {/* Official App Coming Soon Modal (No fake APK links) */}
       <AppComingSoonModal
+        lang={lang}
         isOpen={isDownloadModalOpen}
         onClose={() => setIsDownloadModalOpen(false)}
       />
@@ -252,7 +363,7 @@ export default function App() {
       {/* Full Mobile Viewport Header & Footer Preview Modal */}
       {isMobilePreviewOpen && (
         <div
-          dir="rtl"
+          dir={isAr ? 'rtl' : 'ltr'}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-xs p-4 overflow-y-auto"
           onClick={() => setIsMobilePreviewOpen(false)}
         >
@@ -263,11 +374,12 @@ export default function App() {
             <div className="flex items-center justify-between bg-[#12070C] border border-[#34141F] rounded-2xl px-4 py-2.5">
               <span className="text-xs font-bold text-white flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-[#E11D38]" />
-                <span>معاينة الهيدر والفوتر على شاشة الهاتف</span>
+                <span>{t.modal.mobilePreviewHeader}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setIsMobilePreviewOpen(false)}
+                aria-label={t.modal.closeLabel}
                 className="w-8 h-8 rounded-xl bg-[#1D0D14] text-[#C8CBD4] hover:text-white flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -276,6 +388,7 @@ export default function App() {
 
             <div className="max-h-[82vh] overflow-y-auto rounded-3xl">
               <MobileReferencePreviewCard
+                lang={lang}
                 onNavigate={handleNavigate}
                 onRequestAppDownload={() => {
                   setIsMobilePreviewOpen(false);

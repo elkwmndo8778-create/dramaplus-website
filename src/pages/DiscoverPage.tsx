@@ -78,12 +78,15 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-8 py-12 space-y-10">
       {/* Page Header */}
-      <div className="space-y-2 border-b border-[#240F14] pb-6">
+      <div className="space-y-3 border-b border-[#240F14] pb-6">
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-white">
           {t.title}
         </h1>
         <p className="text-sm sm:text-base text-[#B8A6A9] max-w-2xl">
           {t.subtitle}
+        </p>
+        <p className="text-xs text-[#D97706] bg-[#14070B] border border-[#2F121B] rounded-md px-3.5 py-2.5 leading-relaxed">
+          {UI_TEXT[lang].demoBanner}
         </p>
       </div>
 

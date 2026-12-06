@@ -13,7 +13,7 @@ export const GENRE_CATEGORIES: {
     label: { en: 'All Categories', ar: 'جميع التصنيفات' },
     description: {
       en: 'Complete demonstration catalog across all serialized short-drama formats.',
-      ar: 'كتالوج العرض التوضيحي الكامل عبر جميع صيغ الدراما القصيرة المسلسلة.',
+      ar: 'كتالوج العرض التجريبي الكامل عبر جميع صيغ الدراما القصيرة المسلسلة.',
     },
   },
   {
@@ -115,8 +115,8 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
       ar: 'كل توقيع في سجل العائلة يحمل ثمناً يُدفع بالصمت.',
     },
     synopsis: {
-      en: 'Following the sudden disappearance of a prominent shipping patriarch in Kuwait City, eldest daughter Layla Al-Mansoor uncovers a parallel trust agreement hidden inside the family foundation gallery. Across ten tightly paced two-minute episodes, alliances fracture as board members and siblings confront the truth behind the foundation’s origins.',
-      ar: 'عقب الاختفاء المفاجئ لعميد عائلة ملاحية بارزة في مدينة الكويت، تكتشف الابنة الكبرى ليلى المنصور اتفاقية ائتمان موازية مخبأة داخل رواق مؤسسة العائلة. عبر عشر حلقات مكثفة مدة كل منها دقيقتان، تتصدع التحالفات حين يواجه أعضاء المجلس والأشقاء الحقيقة الكامنة وراء تأسيس المجموعة.',
+      en: 'Following the sudden disappearance of a prominent shipping patriarch in Kuwait City, eldest daughter Layla Al-Mansoor uncovers a parallel trust agreement hidden inside the family foundation gallery. Across six tightly paced two-minute episodes, alliances fracture as board members and siblings confront the truth behind the foundation’s origins.',
+      ar: 'عقب الاختفاء المفاجئ لعميد عائلة ملاحية بارزة في مدينة الكويت، تكتشف الابنة الكبرى ليلى المنصور اتفاقية ائتمان موازية مخبأة داخل رواق مؤسسة العائلة. عبر ست حلقات مكثفة مدة كل منها دقيقتان، تتصدع التحالفات حين يواجه أعضاء المجلس والأشقاء الحقيقة الكامنة وراء تأسيس المجموعة.',
     },
     posterUrl: '/src/assets/images/poster_velvet_covenant_1796500908922.jpg',
     backdropUrl: HERO_BACKDROP_URL,
@@ -125,15 +125,15 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     genreLabel: { en: 'Family Dynasty', ar: 'صراعات العائلات' },
     licensingKey: 'exclusive',
     licensingLabel: {
-      en: 'Exclusive MENA Distribution',
-      ar: 'توزيع حصري في الشرق الأوسط',
+      en: 'Exclusive Distribution Example (Demo)',
+      ar: 'نموذج توزيع حصري (مثال تجريبي)',
     },
     originLocation: { en: 'Kuwait City, Kuwait', ar: 'مدينة الكويت، الكويت' },
     productionStudio: {
-      en: 'Dar Al-Noor Pictures (Demonstration Partner)',
-      ar: 'دار النور للإنتاج الفني (شريك توضيحي)',
+      en: 'Dar Al-Noor Pictures (Fictional Demo Studio)',
+      ar: 'دار النور للإنتاج الفني (استوديو افتراضي تجريبي)',
     },
-    director: { en: 'Tariq Al-Sabah', ar: 'طارق الصباح' },
+    director: { en: 'Tariq Al-Sabah (Fictional)', ar: 'طارق الصباح (شخصية افتراضية)' },
     cast: [
       { en: 'Noor Al-Hussaini', ar: 'نور الحسيني' },
       { en: 'Faisal Al-Rashed', ar: 'فيصل الراشد' },
@@ -143,7 +143,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     subtitleLanguages: { en: 'Arabic · English', ar: 'العربية · الإنجليزية' },
     maturityRating: '15+',
     totalEpisodes: 6,
-    avgEpisodeDuration: { en: '2 min / ep', ar: 'دقيقتان / حلقة' },
+    avgEpisodeDuration: { en: '2 min / ep', ar: '2 دقيقة / حلقة' },
     aspectRatioFormat: '9:16 Vertical & 16:9 Cinema',
     isFeatured: true,
     isLatest: true,
@@ -194,7 +194,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'Layla enters the private art wing after midnight and discovers a ledger dating back to the 1998 maritime merger.',
         synopsisAr:
           'تدخل ليلى جناح الفنون الخاص بعد منتصف الليل وتكتشف سجلاً يعود إلى الاندماج البحري عام 1998.',
-        durationSeconds: 135,
+        durationSeconds: 125,
         locationEn: 'Foundation Marble Gallery',
         locationAr: 'رواق المؤسسة الرخامي',
         mood: 'crimson',
@@ -223,9 +223,9 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'The Third Beneficiary',
         titleAr: 'المستفيد الثالث',
         synopsisEn:
-          'A mysterious holding entity registered in Geneva claims voting control over the fleet.',
+          'A mysterious holding entity demands voting control over the fleet during the morning arbitration hearing.',
         synopsisAr:
-          'شركة قابضة غامضة تطالب بحق التصويت الحاسم على الأسطول البحري.',
+          'شركة قابضة غامضة تطالب بحق التصويت الحاسم على الأسطول البحري خلال جلسة التحكيم الصباحية.',
         durationSeconds: 118,
         locationEn: 'Executive Legal Chambers',
         locationAr: 'مكتب الشؤون القانونية التنفيذية',
@@ -278,7 +278,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'A harbor master delivers a transponder log that changes everything Layla believed.',
         synopsisAr:
           'يسلم مراقب الميناء سجل إرسال يغير كل ما كانت ليلى تعتقده.',
-        durationSeconds: 130,
+        durationSeconds: 122,
         locationEn: 'Shuwaikh Container Terminal',
         locationAr: 'محطة حاويات الشويخ',
         mood: 'crimson',
@@ -301,10 +301,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'The Covenant Revealed',
         titleAr: 'انكشاف الميثاق',
         synopsisEn:
-          'In the season finale, the boardroom doors lock as the true architect of the test steps forward.',
+          'In the sixth and final episode, the boardroom doors lock as the true architect of the test steps forward.',
         synopsisAr:
-          'في الحلقة الأخيرة من الموسم، تُغلق أبواب قاعة المجلس مع تقدم المهندس الحقيقي للاختبار.',
-        durationSeconds: 142,
+          'في الحلقة السادسة والأخيرة، تُغلق أبواب قاعة المجلس مع تقدم المهندس الحقيقي للاختبار.',
+        durationSeconds: 130,
         locationEn: 'Al-Mansoor Sovereign Boardroom',
         locationAr: 'قاعة مجلس المنصور الكبرى',
         mood: 'burgundy',
@@ -337,8 +337,8 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
       ar: 'في محمية الزجاج الصحراوية، تتبخر الثروات قبل شروق الشمس.',
     },
     synopsis: {
-      en: 'An architectural developer hosts a private investor retreat at an isolated desert glass sanctuary outside Kuwait City. When a high-stakes acquisition contract is sabotaged during a blackout, six guests realize none of them were invited by coincidence.',
-      ar: 'يستضيف مطور معماري ملتقى استثمارياً خاصاً في ملاذ زجاجي منعزل في الصحراء خارج مدينة الكويت. وعندما يتم تعطيل عقد استحواذ ضخم أثناء انقطاع التيار، يدرك ستة ضيوف أن أياً منهم لم يُدعَ بمحض الصدفة.',
+      en: 'An architectural developer hosts a private investor retreat at an isolated desert glass sanctuary outside Kuwait City. Across five two-minute episodes, when a high-stakes acquisition contract is sabotaged during a blackout, six guests realize none of them were invited by coincidence.',
+      ar: 'يستضيف مطور معماري ملتقى استثمارياً خاصاً في ملاذ زجاجي منعزل في الصحراء خارج مدينة الكويت. عبر خمس حلقات مدة كل منها دقيقتان، وعندما يتم تعطيل عقد استحواذ ضخم أثناء انقطاع التيار، يدرك ستة ضيوف أن أياً منهم لم يُدعَ بمحض الصدفة.',
     },
     posterUrl: '/src/assets/images/poster_crimson_mirage_1796500910631.jpg',
     backdropUrl: '/src/assets/images/poster_crimson_mirage_1796500910631.jpg',
@@ -347,15 +347,15 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     genreLabel: { en: 'Corporate Noir', ar: 'تشويق الشركات' },
     licensingKey: 'revenue_share',
     licensingLabel: {
-      en: 'Revenue-Share Partner Title',
-      ar: 'عنوان شراكة تقاسم الإيرادات',
+      en: 'Revenue-Share Example (Demo)',
+      ar: 'نموذج تقاسم الإيرادات (مثال تجريبي)',
     },
     originLocation: { en: 'Kuwait & UAE Co-Production', ar: 'إنتاج مشترك كويتي إماراتي' },
     productionStudio: {
-      en: 'Mirage Frame Studios (Demonstration Partner)',
-      ar: 'استوديوهات سراب فريم (شريك توضيحي)',
+      en: 'Mirage Frame Studios (Fictional Demo Studio)',
+      ar: 'استوديوهات سراب فريم (استوديو افتراضي تجريبي)',
     },
-    director: { en: 'Yousef Al-Mutairi', ar: 'يوسف المطيري' },
+    director: { en: 'Yousef Al-Mutairi (Fictional)', ar: 'يوسف المطيري (شخصية افتراضية)' },
     cast: [
       { en: 'Bader Al-Kandari', ar: 'بدر الكندري' },
       { en: 'Reem Al-Ali', ar: 'ريم العلي' },
@@ -364,7 +364,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     subtitleLanguages: { en: 'Arabic · English', ar: 'العربية · الإنجليزية' },
     maturityRating: '15+',
     totalEpisodes: 5,
-    avgEpisodeDuration: { en: '2.5 min / ep', ar: '2.5 دقيقة / حلقة' },
+    avgEpisodeDuration: { en: '2 min / ep', ar: '2 دقيقة / حلقة' },
     aspectRatioFormat: '9:16 Vertical & 16:9 Cinema',
     isFeatured: true,
     isLatest: true,
@@ -374,10 +374,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'Invitation in Amber',
         titleAr: 'دعوة بلون الكهرمان',
         synopsisEn:
-          'Six investors arrive by helicopter at the desert sanctuary with no cellular signal.',
+          'Six investors arrive at the desert glass sanctuary amidst a complete communications blackout.',
         synopsisAr:
-          'يصل ستة مستثمرين إلى الملاذ الصحراوي وسط انقطاع تام لشبكة الاتصالات.',
-        durationSeconds: 140,
+          'يصل ستة مستثمرين إلى الملاذ الزجاجي الصحراوي وسط انقطاع تام لشبكة الاتصالات.',
+        durationSeconds: 120,
         locationEn: 'Al-Nafud Glass Villa',
         locationAr: 'فيلا الزجاج الصحراوية',
         mood: 'amber',
@@ -400,10 +400,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'Reflections in the Dark Pool',
         titleAr: 'انعكاسات في المسبح المظلم',
         synopsisEn:
-          'A missing encrypted drive surfaces beside the infinity pool as tensions escalate.',
+          'A missing encrypted drive surfaces beside the infinity pool as tensions escalate among the attendees.',
         synopsisAr:
           'يظهر قرص مشفر مفقود بجانب المسبح مع تصاعد التوتر بين الحاضرين.',
-        durationSeconds: 132,
+        durationSeconds: 122,
         locationEn: 'Sanctuary Terrace',
         locationAr: 'شرفة الملاذ الخارجية',
         mood: 'obsidian',
@@ -429,7 +429,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'Each guest receives an envelope detailing their hidden financial liabilities.',
         synopsisAr:
           'يتلقى كل ضيف مظروفاً يفصّل التزاماته المالية المخفية.',
-        durationSeconds: 128,
+        durationSeconds: 118,
         locationEn: 'Glass Pavilion Dining Hall',
         locationAr: 'قاعة الجناح الزجاجي',
         mood: 'crimson',
@@ -446,10 +446,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'Fault Lines in Glass',
         titleAr: 'تصدعات في الزجاج',
         synopsisEn:
-          'An unexpected seventh arrival lands on the helipad before dawn.',
+          'An unexpected seventh arrival lands on the helipad shortly before dawn.',
         synopsisAr:
-          'وصول ضيف سابع غير متوقع إلى مهبط الطائرات قبل الفجر.',
-        durationSeconds: 136,
+          'وصول ضيف سابع غير متوقع إلى مهبط الطائرات قبيل الفجر.',
+        durationSeconds: 124,
         locationEn: 'Desert Helipad Ridge',
         locationAr: 'مهبط الملاذ الصحراوي',
         mood: 'burgundy',
@@ -466,10 +466,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'First Light Over the Dunes',
         titleAr: 'أول ضوء فوق الكثبان',
         synopsisEn:
-          'As dawn breaks, only one party walks away with the development charter.',
+          'As dawn breaks in the fifth episode, only one party walks away with the development charter.',
         synopsisAr:
-          'مع بزوغ الفجر، يخرج طرف واحد فقط بوثيقة التطوير العقاري.',
-        durationSeconds: 145,
+          'مع بزوغ الفجر في الحلقة الخامسة، يخرج طرف واحد فقط بوثيقة التطوير العقاري.',
+        durationSeconds: 126,
         locationEn: 'Sanctuary Horizon Deck',
         locationAr: 'منصة الأفق الصحراوي',
         mood: 'amber',
@@ -496,8 +496,8 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
       ar: 'رسالة لم تُفتح منذ عشرين عاماً تطالب بإجابة هذه الليلة.',
     },
     synopsis: {
-      en: 'When a retiring arbitration judge discovers an unbroken burgundy wax seal inside his late mentor’s mahogany desk, he has until midnight to decide whether to reopen a landmark commercial verdict that built three fortunes.',
-      ar: 'عندما يكتشف قاضي تحكيم على وشك التقاعد ختماً شمعياً عنابياً لم يُفض داخل مكتب أستاذه الراحل، يصبح أمامه حتى منتصف الليل ليقرر ما إذا كان سيعيد فتح حكم تجاري تاريخي بُنيت عليه ثلاث ثروات.',
+      en: 'When a retiring arbitration judge discovers an unbroken burgundy wax seal inside his late mentor’s mahogany desk, he has until midnight across five two-minute episodes to decide whether to reopen a landmark commercial verdict that built three fortunes.',
+      ar: 'عندما يكتشف قاضي تحكيم على وشك التقاعد ختماً شمعياً عنابياً لم يُفض داخل مكتب أستاذه الراحل، يصبح أمامه حتى منتصف الليل عبر خمس حلقات مدة كل منها دقيقتان ليقرر ما إذا كان سيعيد فتح حكم تجاري تاريخي بُنيت عليه ثلاث ثروات.',
     },
     posterUrl: '/src/assets/images/poster_echoes_of_silence_1796500910541.jpg',
     backdropUrl: '/src/assets/images/poster_echoes_of_silence_1796500910541.jpg',
@@ -506,15 +506,15 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     genreLabel: { en: 'Legal Mystery', ar: 'غموض قانوني' },
     licensingKey: 'exclusive',
     licensingLabel: {
-      en: 'Exclusive MENA Distribution',
-      ar: 'توزيع حصري في الشرق الأوسط',
+      en: 'Exclusive Distribution Example (Demo)',
+      ar: 'نموذج توزيع حصري (مثال تجريبي)',
     },
     originLocation: { en: 'Kuwait City, Kuwait', ar: 'مدينة الكويت، الكويت' },
     productionStudio: {
-      en: 'Al-Bayan Narrative Lab (Demonstration Partner)',
-      ar: 'مختبر البيان السردي (شريك توضيحي)',
+      en: 'Al-Bayan Narrative Lab (Fictional Demo Studio)',
+      ar: 'مختبر البيان السردي (استوديو افتراضي تجريبي)',
     },
-    director: { en: 'Khalid Al-Awadhi', ar: 'خالد العوضي' },
+    director: { en: 'Khalid Al-Awadhi (Fictional)', ar: 'خالد العوضي (شخصية افتراضية)' },
     cast: [
       { en: 'Sulaiman Al-Nouri', ar: 'سليمان النوري' },
       { en: 'Huda Al-Salem', ar: 'هدى السالم' },
@@ -523,7 +523,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     subtitleLanguages: { en: 'Arabic · English', ar: 'العربية · الإنجليزية' },
     maturityRating: '12+',
     totalEpisodes: 5,
-    avgEpisodeDuration: { en: '2 min / ep', ar: 'دقيقتان / حلقة' },
+    avgEpisodeDuration: { en: '2 min / ep', ar: '2 دقيقة / حلقة' },
     aspectRatioFormat: '9:16 Vertical & 16:9 Cinema',
     isFeatured: true,
     isLatest: false,
@@ -533,10 +533,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'The Mahogany Drawer',
         titleAr: 'الدرج الخشبي العتيق',
         synopsisEn:
-          'At 9:00 PM, Judge Sulaiman finds the false compartment beneath the brass desk lamp.',
+          'At 9:00 PM, Judge Sulaiman finds the hidden compartment beneath the brass desk lamp.',
         synopsisAr:
           'في التاسعة مساءً، يعثر القاضي سليمان على المخبأ السري تحت المصباح النحاسي.',
-        durationSeconds: 115,
+        durationSeconds: 118,
         locationEn: 'Chambers Study, Kuwait City',
         locationAr: 'مكتب القاضي الخاص، مدينة الكويت',
         mood: 'amber',
@@ -559,7 +559,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'The Pocket Watch Stops',
         titleAr: 'توقف ساعة الجيب',
         synopsisEn:
-          'An engraving inside the brass timepiece reveals a cipher key to the tribunal archive.',
+          'An engraving inside the brass pocket watch reveals a cipher key to the tribunal archive.',
         synopsisAr:
           'يكشف نقش داخل ساعة الجيب النحاسية مفتاح شيفرة لأرشيف المحكمة.',
         durationSeconds: 122,
@@ -579,10 +579,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: 'A Knock at 10:45',
         titleAr: 'طرق على الباب في 10:45',
         synopsisEn:
-          'An unexpected visitor offers a lifetime foundation chair in exchange for the envelope.',
+          'An unexpected visitor offers an honorary lifetime position in exchange for handing over the envelope.',
         synopsisAr:
           'زائر غير متوقع يعرض منصباً فخرياً مدى الحياة مقابل تسليم المظروف.',
-        durationSeconds: 130,
+        durationSeconds: 120,
         locationEn: 'Mahogany Library',
         locationAr: 'المكتبة الخشبية',
         mood: 'crimson',
@@ -602,7 +602,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'Sulaiman reads his mentor’s handwritten confession under the warm tungsten lamp.',
         synopsisAr:
           'يقرأ سليمان اعتراف أستاذه المكتوب بخط اليد تحت ضوء المصباح الدافئ.',
-        durationSeconds: 126,
+        durationSeconds: 124,
         locationEn: 'Chambers Study',
         locationAr: 'مكتب القاضي الخاص',
         mood: 'amber',
@@ -622,7 +622,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'With eight minutes remaining, the electronic filing portal awaits the judge’s final keystroke.',
         synopsisAr:
           'مع تبقي ثماني دقائق، تنتظر بوابة الإيداع الإلكتروني الضغطة الأخيرة من القاضي.',
-        durationSeconds: 138,
+        durationSeconds: 126,
         locationEn: 'High Arbitration Registry',
         locationAr: 'سجل التحكيم العالي',
         mood: 'burgundy',
@@ -649,8 +649,8 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
       ar: 'خلف الأقواس الحجرية في الحي العتيق، تتصادم التقاليد مع الطموح.',
     },
     synopsis: {
-      en: 'Set inside a restored heritage courtyard house where a celebrated perfumery dynasty prepares its centennial collection, a young master perfumer discovers that the rarest oud reserve has been replaced—threatening the family’s royal commission.',
-      ar: 'داخل بيت تراثي مُرمم حيث تستعد عائلة عريقة في صناعة العطور لإطلاق مجموعتها المئوية، تكتشف خبيرة عطور شابة أن أندر مخزون من العود قد استُبدل، مما يهدد التكليف الرسمي للعائلة.',
+      en: 'Set inside a restored heritage courtyard house where a celebrated perfumery dynasty prepares its centennial collection across five two-minute episodes, a young master perfumer discovers that the rarest oud reserve has been replaced—threatening the family’s official commission.',
+      ar: 'داخل بيت تراثي مُرمم حيث تستعد عائلة عريقة في صناعة العطور لإطلاق مجموعتها المئوية عبر خمس حلقات مدة كل منها دقيقتان، تكتشف خبيرة عطور شابة أن أندر مخزون من العود قد استُبدل، مما يهدد التكليف الرسمي للعائلة.',
     },
     posterUrl: '/src/assets/images/poster_ash_and_gold_1796500912948.jpg',
     backdropUrl: '/src/assets/images/poster_ash_and_gold_1796500912948.jpg',
@@ -659,24 +659,24 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     genreLabel: { en: 'Heritage & Society', ar: 'دراما اجتماعية وتراثية' },
     licensingKey: 'revenue_share',
     licensingLabel: {
-      en: 'Revenue-Share Partner Title',
-      ar: 'عنوان شراكة تقاسم الإيرادات',
+      en: 'Revenue-Share Example (Demo)',
+      ar: 'نموذج تقاسم الإيرادات (مثال تجريبي)',
     },
     originLocation: { en: 'Kuwait City, Kuwait', ar: 'مدينة الكويت، الكويت' },
     productionStudio: {
-      en: 'Sadu Heritage Media (Demonstration Partner)',
-      ar: 'سدو للإعلام التراثي (شريك توضيحي)',
+      en: 'Sadu Heritage Media (Fictional Demo Studio)',
+      ar: 'سدو للإعلام التراثي (استوديو افتراضي تجريبي)',
     },
-    director: { en: 'Mariam Al-Ghanim', ar: 'مريم الغانم' },
+    director: { en: 'Mariam Al-Ghanim (Fictional)', ar: 'مريم الغانم (شخصية افتراضية)' },
     cast: [
       { en: 'Lulwa Al-Bader', ar: 'لولوة البدر' },
       { en: 'Hamad Al-Enezi', ar: 'حمد العنزي' },
     ],
     audioLanguages: { en: 'Arabic (Gulf Dialect)', ar: 'العربية (لهجة خليجية)' },
     subtitleLanguages: { en: 'Arabic · English', ar: 'العربية · الإنجليزية' },
-    maturityRating: 'All',
+    maturityRating: '12+',
     totalEpisodes: 5,
-    avgEpisodeDuration: { en: '2 min / ep', ar: 'دقيقتان / حلقة' },
+    avgEpisodeDuration: { en: '2 min / ep', ar: '2 دقيقة / حلقة' },
     aspectRatioFormat: '9:16 Vertical & 16:9 Cinema',
     isFeatured: false,
     isLatest: true,
@@ -715,7 +715,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'A rival merchant house in the souq offers a suspiciously identical blend.',
         synopsisAr:
           'تقدم دار تجارية منافسة في السوق مزيجاً مطابقاً على نحو يثير الريبة.',
-        durationSeconds: 125,
+        durationSeconds: 120,
         locationEn: 'Old Souq Perfumery Arcade',
         locationAr: 'ممر العطور في السوق القديم',
         mood: 'amber',
@@ -735,7 +735,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'Hidden behind the courtyard fountain tiles lies the original 1926 blending proportions.',
         synopsisAr:
           'خلف بلاط نافورة الفناء تكمن نسب المزج الأصلية لعام 1926.',
-        durationSeconds: 130,
+        durationSeconds: 122,
         locationEn: 'Courtyard Water Basin',
         locationAr: 'حوض الفناء الداخلي',
         mood: 'burgundy',
@@ -755,7 +755,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'Distinguished guests gather under the stone arches as both houses present their creations.',
         synopsisAr:
           'يجتمع الضيوف تحت الأقواس الحجرية بينما تقدم الداران إبداعاتهما.',
-        durationSeconds: 134,
+        durationSeconds: 124,
         locationEn: 'Grand Stone Courtyard',
         locationAr: 'الفناء الحجري الكبير',
         mood: 'amber',
@@ -775,7 +775,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'Truth prevails in the courtyard as Lulwa is named custodian of the house.',
         synopsisAr:
           'تنتصر الحقيقة في الفناء مع تسمية لولوة أمينةً على إرث الدار.',
-        durationSeconds: 140,
+        durationSeconds: 126,
         locationEn: 'Al-Bader Heritage Courtyard',
         locationAr: 'فناء بيت البدر التراثي',
         mood: 'crimson',
@@ -802,8 +802,8 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
       ar: 'في الحي المالي تحت المطر، كل ضوء أحمر هو عد تنازلي.',
     },
     synopsis: {
-      en: 'A cybersecurity compliance officer intercepts an unauthorized liquidity transfer during a rare midnight downpour in the financial quarter. Pursued through rain-slicked streets, he has ninety minutes to reach the central clearing facility.',
-      ar: 'يرصد مسؤول امتثال للأمن السيبراني تحويل سيولة غير مصرح به أثناء هطول أمطار نادر عند منتصف الليل في الحي المالي. وبينما يُطارد عبر الشوارع المبتلة، أمامه تسعون دقيقة للوصول إلى مركز المقاصة الرئيسي.',
+      en: 'A cybersecurity compliance officer intercepts an unauthorized liquidity transfer during a rare midnight downpour in the financial quarter. Across five two-minute episodes, pursued through rain-slicked streets, he has ninety minutes to reach the central clearing facility.',
+      ar: 'يرصد مسؤول امتثال للأمن السيبراني تحويل سيولة غير مصرح به أثناء هطول أمطار نادر عند منتصف الليل في الحي المالي. عبر خمس حلقات مدة كل منها دقيقتان، وبينما يُطارد عبر الشوارع المبتلة، أمامه تسعون دقيقة للوصول إلى مركز المقاصة الرئيسي.',
     },
     posterUrl: '/src/assets/images/poster_midnight_protocol_1796500913028.jpg',
     backdropUrl: '/src/assets/images/poster_midnight_protocol_1796500913028.jpg',
@@ -812,15 +812,15 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     genreLabel: { en: 'Urban Thriller', ar: 'إثارة وتشويق' },
     licensingKey: 'exclusive',
     licensingLabel: {
-      en: 'Exclusive MENA Distribution',
-      ar: 'توزيع حصري في الشرق الأوسط',
+      en: 'Exclusive Distribution Example (Demo)',
+      ar: 'نموذج توزيع حصري (مثال تجريبي)',
     },
     originLocation: { en: 'Kuwait City, Kuwait', ar: 'مدينة الكويت، الكويت' },
     productionStudio: {
-      en: 'Obsidian Frame Kuwait (Demonstration Partner)',
-      ar: 'أوبسيديان فريم الكويت (شريك توضيحي)',
+      en: 'Obsidian Frame Kuwait (Fictional Demo Studio)',
+      ar: 'أوبسيديان فريم الكويت (استوديو افتراضي تجريبي)',
     },
-    director: { en: 'Mishari Al-Harbi', ar: 'مشاري الحربي' },
+    director: { en: 'Mishari Al-Harbi (Fictional)', ar: 'مشاري الحربي (شخصية افتراضية)' },
     cast: [
       { en: 'Fahad Al-Dosari', ar: 'فهد الدوسري' },
       { en: 'Sara Al-Mansouri', ar: 'سارة المنصوري' },
@@ -829,7 +829,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
     subtitleLanguages: { en: 'Arabic · English', ar: 'العربية · الإنجليزية' },
     maturityRating: '15+',
     totalEpisodes: 5,
-    avgEpisodeDuration: { en: '1.8 min / ep', ar: '1.8 دقيقة / حلقة' },
+    avgEpisodeDuration: { en: '2 min / ep', ar: '2 دقيقة / حلقة' },
     aspectRatioFormat: '9:16 Vertical & 16:9 Cinema',
     isFeatured: false,
     isLatest: true,
@@ -839,10 +839,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: '00:01 — The Red Ledger',
         titleAr: '00:01 — السجل الأحمر',
         synopsisEn:
-          'An automated alert triggers on Fahad’s terminal as the city grid switches to backup power.',
+          'An automated alert triggers on Fahad’s terminal as the district power grid switches to backup power.',
         synopsisAr:
           'ينطلق تنبيه آلي على شاشة فهد مع تحول شبكة الحي إلى الطاقة الاحتياطية.',
-        durationSeconds: 110,
+        durationSeconds: 118,
         locationEn: 'Financial District Tower 4',
         locationAr: 'البرج الرابع — الحي المالي',
         mood: 'obsidian',
@@ -865,10 +865,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: '00:24 — Asphalt Reflections',
         titleAr: '00:24 — انعكاسات الأسفلت',
         synopsisEn:
-          'Fahad navigates the rain-swept avenue while an unmarked coupe mirrors his route.',
+          'Fahad navigates the rain-swept avenue while an unmarked dark coupe mirrors his route.',
         synopsisAr:
           'يشق فهد طريقه عبر الجادة الممطرة بينما تتبعه سيارة داكنة.',
-        durationSeconds: 114,
+        durationSeconds: 120,
         locationEn: 'Al-Shuhada Boulevard',
         locationAr: 'جادة الشهداء',
         mood: 'crimson',
@@ -908,7 +908,7 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
           'Inside the clearing house lobby, the architect of the breach stands waiting.',
         synopsisAr:
           'داخل بهو مركز المقاصة، يقف مهندس الاختراق في الانتظار.',
-        durationSeconds: 116,
+        durationSeconds: 122,
         locationEn: 'Central Clearing Lobby',
         locationAr: 'بهو مركز المقاصة الرئيسي',
         mood: 'burgundy',
@@ -925,10 +925,10 @@ export const SAMPLE_CATALOG: DramaSeries[] = [
         titleEn: '01:29 — Override Confirmed',
         titleAr: '01:29 — تأكيد الإلغاء',
         synopsisEn:
-          'With seconds left on the settlement clock, the hardware key locks into the terminal.',
+          'With seconds left on the settlement clock, the hardware key locks into the main terminal.',
         synopsisAr:
-          'مع تبقي ثوانٍ على ساعة التسوية، يستقر المفتاح المادي داخل المنصة.',
-        durationSeconds: 125,
+          'مع تبقي ثوانٍ على ساعة التسوية، يستقر المفتاح المادي داخل المنصة الرئيسية.',
+        durationSeconds: 120,
         locationEn: 'Core Server Bridge',
         locationAr: 'جسر الخوادم الرئيسي',
         mood: 'crimson',

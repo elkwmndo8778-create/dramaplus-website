@@ -15,6 +15,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
   onRequestAppDownload,
 }) => {
   const t = UI_TEXT[lang].about;
+  const isAr = lang === 'ar';
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-8 py-12 space-y-16">
@@ -88,14 +89,13 @@ export const AboutPage: React.FC<AboutPageProps> = ({
       <section className="p-6 sm:p-10 rounded-xl bg-[#0D0508] border border-[#2C1119] space-y-6">
         <div className="text-center space-y-2 max-w-2xl mx-auto">
           <h2 className="font-display text-2xl font-bold text-white">
-            معاينة كاملة للهيدر والفوتر على شاشة الهاتف
+            {t.previewSectionTitle}
           </h2>
-          <p className="text-sm text-[#A1A6B4]">
-            محاكاة مباشرة بعرض شاشة الهاتف لإظهار تطابق الهيدر والشعار والتاج الأحمر وعبارة «دراما قصيرة استثنائية» وتفاصيل الفوتر حرفياً مع الصورة المرجعية.
-          </p>
+          <p className="text-sm text-[#A1A6B4]">{t.previewSectionSubtitle}</p>
         </div>
 
         <MobileReferencePreviewCard
+          lang={lang}
           onNavigate={onNavigate}
           onRequestAppDownload={onRequestAppDownload}
         />
@@ -120,25 +120,29 @@ export const AboutPage: React.FC<AboutPageProps> = ({
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-sm">
           <div>
-            <dt className="text-xs text-[#8F7A7E] mb-1">اسم المنصة</dt>
+            <dt className="text-xs text-[#8F7A7E] mb-1">
+              {t.platformNameLabel}
+            </dt>
             <dd className="font-semibold text-white">Drama Plus</dd>
           </div>
           <div>
             <dt className="text-xs text-[#8F7A7E] mb-1">{t.hqLabel}</dt>
-            <dd className="font-medium text-white">مدينة الكويت، الكويت</dd>
+            <dd className="font-medium text-white">{t.hqValue}</dd>
           </div>
           <div>
             <dt className="text-xs text-[#8F7A7E] mb-1">{t.domainLabel}</dt>
             <dd
               dir="ltr"
-              className="font-mono-tabular font-medium text-[#F87171] text-right"
+              className={`font-mono-tabular font-medium text-[#F87171] ${
+                isAr ? 'text-right' : 'text-left'
+              }`}
             >
-              https://dramaplusapp.com
+              {t.domainValue}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-[#8F7A7E] mb-1">
-              الدعم الفني والاستفسارات
+              {t.supportDeskLabel}
             </dt>
             <dd className="font-mono-tabular font-medium text-[#F87171]">
               <a

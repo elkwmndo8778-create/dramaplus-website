@@ -8,11 +8,14 @@
     --font-mono: 'JetBrains Mono', monospace;
   }
 
-  html {
+  html,
+  body {
     font-family: var(--font-sans);
     background-color: #070506;
     color: #F5F2F2;
     scroll-behavior: smooth;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   html[dir="rtl"] {

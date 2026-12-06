@@ -4,13 +4,19 @@ export const UI_TEXT: Record<
   Language,
   {
     brandName: string;
+    brandTagline: string;
     nav: {
       home: string;
       discover: string;
+      appFeatures: string;
       partnerships: string;
       about: string;
       contact: string;
       switchLang: string;
+      downloadAppNow: string;
+      openMenu: string;
+      closeMenu: string;
+      mobilePreviewBtn: string;
     };
     demoBanner: string;
     hero: {
@@ -128,11 +134,15 @@ export const UI_TEXT: Record<
       standard2Body: string;
       standard3Title: string;
       standard3Body: string;
+      previewSectionTitle: string;
+      previewSectionSubtitle: string;
       corporateFactsTitle: string;
+      platformNameLabel: string;
       hqLabel: string;
       hqValue: string;
       domainLabel: string;
       domainValue: string;
+      supportDeskLabel: string;
       licensingDeskLabel: string;
       businessModelLabel: string;
       businessModelValue: string;
@@ -143,6 +153,7 @@ export const UI_TEXT: Record<
       subtitle: string;
       directDeskTitle: string;
       emailLabel: string;
+      supportEmailLabel: string;
       hqAddressLabel: string;
       hqAddressValue: string;
       businessHoursLabel: string;
@@ -179,27 +190,49 @@ export const UI_TEXT: Record<
       lastUpdated: string;
     };
     footer: {
-      tagline: string;
-      headquarters: string;
-      navigation: string;
-      legalAndPolicy: string;
+      description: string;
+      supportLabel: string;
+      quickLinksTitle: string;
+      homeLink: string;
+      discoverLink: string;
+      appFeaturesLink: string;
+      partnersLink: string;
+      legalTitle: string;
       privacyPolicy: string;
       termsOfService: string;
-      licensingContact: string;
+      downloadOfficialApp: string;
+      platformNameLabel: string;
+      headquartersLabel: string;
+      headquartersValue: string;
+      websiteLabel: string;
       copyright: string;
       demoDisclaimer: string;
+    };
+    modal: {
+      comingSoonTitle: string;
+      comingSoonBody: string;
+      supportPrefix: string;
+      continueBrowsing: string;
+      mobilePreviewHeader: string;
+      closeLabel: string;
     };
   }
 > = {
   en: {
     brandName: 'Drama Plus',
+    brandTagline: 'Exceptional Short Drama',
     nav: {
       home: 'Home',
-      discover: 'Discover',
-      partnerships: 'Partnerships',
-      about: 'About',
-      contact: 'Contact',
-      switchLang: 'العربية',
+      discover: 'Discover Series',
+      appFeatures: 'App Features',
+      partnerships: 'Partners & Production',
+      about: 'App Features',
+      contact: 'Contact Us',
+      switchLang: 'Arabic (AR)',
+      downloadAppNow: 'Download App Now',
+      openMenu: 'Open navigation menu',
+      closeMenu: 'Close menu',
+      mobilePreviewBtn: 'Mobile Header & Footer Preview',
     },
     demoBanner:
       'Demonstration Catalog Notice · All titles, posters, and interactive episode previews represent sample distribution content.',
@@ -208,8 +241,8 @@ export const UI_TEXT: Record<
       featuredLabel: 'Featured Demonstration Series',
       watchFirstEpisode: 'Watch Episode 01',
       viewSeriesDetails: 'Series Dossier',
-      exploreCatalog: 'Explore Catalog',
-      partnerWithUs: 'Licensing & Distribution',
+      exploreCatalog: 'Discover Series',
+      partnerWithUs: 'Partners & Production',
     },
     home: {
       featuredSectionTitle: 'Featured Short Dramas',
@@ -217,7 +250,7 @@ export const UI_TEXT: Record<
         'High-retention serialized narratives engineered for vertical mobile viewing and widescreen cinema presentation.',
       latestSectionTitle: 'Latest Demonstration Releases',
       latestSectionSubtitle:
-        'Recently onboarded sample titles showcasing multi-episode pacing and bilingual Arabic-English localization.',
+        'Recently onboarded sample titles showcasing multi-episode pacing and bilingual localization.',
       categoriesSectionTitle: 'Curated Drama Categories',
       categoriesSectionSubtitle:
         'Select a narrative vertical to filter the Drama Plus demonstration catalog.',
@@ -228,7 +261,7 @@ export const UI_TEXT: Record<
       viewAllCatalog: 'Browse Full Catalog',
     },
     discover: {
-      title: 'Discover Short Dramas',
+      title: 'Discover Series',
       subtitle:
         'Search and filter the Drama Plus sample distribution catalog by genre, licensing structure, or production keywords.',
       searchPlaceholder: 'Search by title, director, theme, or cast...',
@@ -272,8 +305,8 @@ export const UI_TEXT: Record<
       aspectModeCinema: '16:9 Cinema',
       aspectModeVertical: '9:16 Vertical',
       subtitlesLangLabel: 'Subtitles',
-      subtitlesBoth: 'AR + EN',
-      subtitlesAr: 'العربية',
+      subtitlesBoth: 'Bilingual',
+      subtitlesAr: 'Arabic',
       subtitlesEn: 'English',
       subtitlesOff: 'Off',
       speedLabel: 'Speed',
@@ -283,7 +316,7 @@ export const UI_TEXT: Record<
       licensingInquiries: 'Inquire About Territorial Licensing',
     },
     partnerships: {
-      kicker: 'Content Acquisition & Syndication · Kuwait City',
+      kicker: 'Partners & Production · Kuwait City',
       title: 'Licensing & Revenue-Sharing Partnerships',
       subtitle:
         'Drama Plus collaborates with established studios, independent producers, and rights holders to monetize serialized short dramas across regional and global digital audiences.',
@@ -291,15 +324,18 @@ export const UI_TEXT: Record<
       model1Title: '01. Exclusive Territorial Licensing',
       model1Body:
         'Fixed-term exclusive digital distribution rights for MENA or global territories with structured upfront licensing fees and dedicated bilingual marketing localization.',
-      model1Meta: '12–36 Month Terms · Full Arabic/English Localization · Priority Hero Placement',
+      model1Meta:
+        '12–36 Month Terms · Full Arabic/English Localization · Priority Hero Placement',
       model2Title: '02. Non-Exclusive Revenue Sharing',
       model2Body:
         'Retain underlying IP ownership while expanding audience reach. Transparent quarterly reporting based on verified episode completion and engagement share.',
-      model2Meta: 'Non-Exclusive Windowing · Quarterly Settlement Statements · Direct Studio Reporting',
+      model2Meta:
+        'Non-Exclusive Windowing · Quarterly Settlement Statements · Direct Studio Reporting',
       model3Title: '03. Co-Development & Format Localization',
       model3Body:
         'Strategic post-production, Arabic dialect subtitling/dubbing, and 9:16 vertical re-framing for international short-drama catalogs entering GCC markets.',
-      model3Meta: 'GCC Cultural Adaptation · Dual-Aspect Mastering · Rights Clearance Verification',
+      model3Meta:
+        'GCC Cultural Adaptation · Dual-Aspect Mastering · Rights Clearance Verification',
       workflowTitle: 'Acquisition & Onboarding Workflow',
       step1Title: '01. Rights & Chain-of-Title Verification',
       step1Body:
@@ -311,27 +347,31 @@ export const UI_TEXT: Record<
       step3Body:
         'Upon agreement signature, titles are scheduled for curated release with full rights protection and periodic performance statements.',
       specsTitle: 'Technical & Editorial Delivery Standards',
-      specFormat: 'Aspect Ratio: Native 9:16 Vertical (1080×1920) or 16:9 Cinema Master (3840×2160)',
-      specEpisodeLength: 'Episode Duration: 90 to 180 seconds per micro-episode',
-      specSeriesArc: 'Season Structure: 5 to 60 serialized episodes per complete narrative arc',
-      specRights: 'Documentation: Verified distribution chain-of-title and music cue sheets required',
+      specFormat:
+        'Aspect Ratio: Native 9:16 Vertical (1080×1920) or 16:9 Cinema Master (3840×2160)',
+      specEpisodeLength:
+        'Episode Duration: 90 to 180 seconds per micro-episode',
+      specSeriesArc:
+        'Season Structure: 5 to 60 serialized episodes per complete narrative arc',
+      specRights:
+        'Documentation: Verified distribution chain-of-title and music cue sheets required',
       ctaTitle: 'Submit Your Catalog for Acquisition Review',
       ctaBody:
         'Contact our licensing acquisitions desk directly at licensing@dramaplusapp.com or submit a partnership dossier.',
       ctaButton: 'Contact Licensing Desk',
     },
     about: {
-      kicker: 'Corporate Profile · dramaplusapp.com',
-      title: 'About Drama Plus',
+      kicker: 'App Features & Corporate Profile · dramaplusapp.com',
+      title: 'About Drama Plus & App Features',
       subtitle:
-        'Headquartered in Kuwait City, Drama Plus is a specialized digital distribution and streaming platform dedicated to high-craft short-form serialized drama.',
+        'Headquartered in Kuwait City, Drama Plus is the leading digital streaming platform dedicated to high-craft short and vertical serialized drama.',
       missionTitle: 'Why Short-Form Serialized Drama',
       missionBody:
         'Modern audiences demand cinema-grade storytelling engineered for contemporary viewing habits. Drama Plus bridges theatrical production values—disciplined lighting, compelling performances, and tight script structure—with concise two-to-three-minute episodes built for mobile and cross-device viewing.',
       kuwaitHubTitle: 'Rooted in Kuwait City, Built for MENA & Beyond',
       kuwaitHubBody:
-        'Operating from Kuwait City, a historic crossroads for Gulf dramatic arts and television production, Drama Plus champions regional storytelling while partnering with international rights holders to bring diverse serialized narratives to bilingual Arabic and English audiences.',
-      standardsTitle: 'Platform Principles',
+        'Operating from Kuwait City, a historic crossroads for Gulf dramatic arts and television production, Drama Plus champions regional storytelling while partnering with international rights holders to bring diverse serialized narratives to bilingual audiences.',
+      standardsTitle: 'Platform & Application Features',
       standard1Title: '01. Verified Rights & Creator Respect',
       standard1Body:
         'Every title distributed on Drama Plus operates under clear contractual licensing or revenue-sharing agreements with verified rights holders.',
@@ -341,26 +381,32 @@ export const UI_TEXT: Record<
       standard3Title: '03. Mobile-First Cinematic Craft',
       standard3Body:
         'Optimized delivery architecture that respects both vertical mobile ergonomics and widescreen visual composition.',
+      previewSectionTitle: 'Full Mobile Header & Footer Preview',
+      previewSectionSubtitle:
+        'Interactive mobile viewport simulation showing the localized Drama Plus header, crown logo lockup, and structured footer.',
       corporateFactsTitle: 'Corporate Directory',
+      platformNameLabel: 'Platform Name',
       hqLabel: 'Headquarters',
-      hqValue: 'Kuwait City, State of Kuwait',
-      domainLabel: 'Official Domain',
-      domainValue: 'dramaplusapp.com',
+      hqValue: 'Kuwait City, Kuwait',
+      domainLabel: 'Official Website',
+      domainValue: 'https://dramaplusapp.com',
+      supportDeskLabel: 'Technical Support & Inquiries',
       licensingDeskLabel: 'Licensing & Acquisitions',
       businessModelLabel: 'Commercial Model',
-      businessModelValue: 'B2B Content Licensing & Revenue-Sharing Distribution',
+      businessModelValue: 'Content Licensing & Revenue-Sharing Distribution',
     },
     contact: {
-      kicker: 'Acquisitions & Corporate Communications',
+      kicker: 'Acquisitions & Technical Support',
       title: 'Contact Drama Plus',
       subtitle:
-        'For content licensing proposals, production partnerships, distribution inquiries, or press communications, reach our Kuwait City team.',
-      directDeskTitle: 'Direct Licensing & Corporate Desk',
+        'For content licensing proposals, production partnerships, technical support, or distribution inquiries, reach our Kuwait City team.',
+      directDeskTitle: 'Direct Licensing & Support Desk',
       emailLabel: 'Official Licensing Email',
+      supportEmailLabel: 'Technical Support & Inquiries',
       hqAddressLabel: 'Headquarters Location',
-      hqAddressValue: 'Kuwait City, State of Kuwait',
+      hqAddressValue: 'Kuwait City, Kuwait',
       businessHoursLabel: 'Operating Hours',
-      businessHoursValue: 'Sunday – Thursday · 09:00 – 17:00 (AST / GMT+3)',
+      businessHoursValue: 'Sunday – Thursday · 09:00 – 17:00 (GMT+3)',
       formTitle: 'Send a Licensing or Partnership Inquiry',
       nameLabel: 'Full Name',
       namePlaceholder: 'Enter your full name',
@@ -387,47 +433,71 @@ export const UI_TEXT: Record<
       sendAnother: 'Submit Another Inquiry',
     },
     legal: {
-      kicker: 'Governance & Compliance · dramaplusapp.com',
-      title: 'Privacy Policy & Terms of Use',
+      kicker: 'Legal & Compliance · dramaplusapp.com',
+      title: 'Privacy Policy & Terms of Service',
       subtitle:
         'Regulatory, intellectual property, and data privacy standards governing the Drama Plus digital distribution platform.',
       privacyTab: 'Privacy Policy',
-      termsTab: 'Terms of Use & Licensing Notice',
+      termsTab: 'Terms of Service',
       lastUpdated: 'Effective Date: December 2026 · Jurisdiction: State of Kuwait',
     },
     footer: {
-      tagline:
-        'Digital short-drama distribution and streaming platform partnering with production companies and content rights holders through licensing and revenue-sharing agreements.',
-      headquarters: 'Headquarters: Kuwait City, Kuwait',
-      navigation: 'Platform Navigation',
-      legalAndPolicy: 'Governance & Legal',
+      description:
+        'The leading digital streaming platform for short and vertical series in the Arab world. We deliver an innovative viewing experience combining cinematic quality and speed.',
+      supportLabel: 'Technical Support & Inquiries:',
+      quickLinksTitle: 'Quick Links',
+      homeLink: 'Home',
+      discoverLink: 'Discover Series',
+      appFeaturesLink: 'App Features',
+      partnersLink: 'Partners & Production',
+      legalTitle: 'Legal & Compliance',
       privacyPolicy: 'Privacy Policy',
-      termsOfService: 'Terms of Use',
-      licensingContact: 'Licensing Desk',
-      copyright: '© 2026 Drama Plus (dramaplusapp.com). All rights reserved.',
+      termsOfService: 'Terms of Service',
+      downloadOfficialApp: 'Download Official App',
+      platformNameLabel: 'Platform Name:',
+      headquartersLabel: 'Headquarters:',
+      headquartersValue: 'Kuwait City, Kuwait',
+      websiteLabel: 'Website:',
+      copyright:
+        '© 2026 Drama Plus (https://dramaplusapp.com) — Kuwait City, Kuwait. All rights reserved.',
       demoDisclaimer:
-        'Demonstration Environment: Catalog entries and interactive previews represent sample content for platform demonstration.',
+        'Important Notice: All series, characters, production data, and distribution rights displayed are demonstration examples only and do not represent licensed content or confirmed partnerships.',
+    },
+    modal: {
+      comingSoonTitle: 'Official Drama Plus App Coming Soon',
+      comingSoonBody:
+        'The official Drama Plus mobile application (APK / Official Store link) is not yet released and will be available soon. In the meantime, you can explore short series and watch interactive previews directly on our official website',
+      supportPrefix: 'Technical Support & Inquiries:',
+      continueBrowsing: 'Continue Browsing',
+      mobilePreviewHeader: 'Mobile Header & Footer Preview',
+      closeLabel: 'Close',
     },
   },
   ar: {
-    brandName: 'دراما بلس',
+    brandName: 'Drama Plus',
+    brandTagline: 'دراما قصيرة استثنائية',
     nav: {
       home: 'الرئيسية',
-      discover: 'استكشف',
-      partnerships: 'الشراكات',
-      about: 'عن المنصة',
+      discover: 'استكشف المسلسلات',
+      appFeatures: 'مميزات التطبيق',
+      partnerships: 'بوابة الشركاء والإنتاج',
+      about: 'مميزات التطبيق',
       contact: 'تواصل معنا',
-      switchLang: 'English',
+      switchLang: 'اللغة الإنجليزية',
+      downloadAppNow: 'حمّل التطبيق الآن',
+      openMenu: 'فتح القائمة الجانبية',
+      closeMenu: 'إغلاق القائمة',
+      mobilePreviewBtn: 'معاينة الهيدر والفوتر على شاشة الهاتف',
     },
     demoBanner:
-      'تنويه كتالوج العرض التوضيحي · جميع العناوين والملصقات ومعاينات الحلقات التفاعلية تمثل محتوى نموذجياً لأغراض العرض.',
+      'تنبيه هام: جميع المسلسلات والشخصيات وبيانات الإنتاج وحقوق التوزيع المعروضة في هذا الموقع هي أمثلة تجريبية وتوضيحية فقط، وليست محتوى مرخصاً أو شراكات مؤكدة.',
     hero: {
       kicker: 'مدينة الكويت · شبكة توزيع وبث الدراما القصيرة',
-      featuredLabel: 'عمل درامي مميز (نموذج توضيحي)',
+      featuredLabel: 'عمل درامي مميز (مثال تجريبي)',
       watchFirstEpisode: 'شاهد الحلقة 01',
       viewSeriesDetails: 'ملف المسلسل',
-      exploreCatalog: 'تصفح الكتالوج',
-      partnerWithUs: 'الترخيص والتوزيع',
+      exploreCatalog: 'استكشف المسلسلات',
+      partnerWithUs: 'بوابة الشركاء والإنتاج',
     },
     home: {
       featuredSectionTitle: 'أعمال درامية قصيرة مميزة',
@@ -435,10 +505,10 @@ export const UI_TEXT: Record<
         'سرد درامي متسلسل عالي الجاذبية، مصمم للمشاهدة العمودية عبر الهواتف والعرض السينمائي الواسع.',
       latestSectionTitle: 'أحدث الإصدارات التوضيحية',
       latestSectionSubtitle:
-        'عناوين نموذجية مضافة حديثاً تبرز إيقاع الحلقات المكثفة والترجمة المزدوجة باللغتين العربية والإنجليزية.',
+        'عناوين نموذجية تجريبية تبرز إيقاع الحلقات المكثفة والترجمة الاحترافية.',
       categoriesSectionTitle: 'تصنيفات الدراما المختارة',
       categoriesSectionSubtitle:
-        'اختر التصنيف الدرامي لتصفية كتالوج العرض التوضيحي في دراما بلس.',
+        'اختر التصنيف الدرامي لتصفية كتالوج العرض التجريبي في دراما بلس.',
       b2bCalloutTitle: 'وزّع كتالوج أعمالك الدرامية القصيرة مع دراما بلس',
       b2bCalloutBody:
         'نعقد شراكات مباشرة مع شركات الإنتاج وأصحاب حقوق المحتوى المعتمدين في الخليج والشرق الأوسط والأسواق الدولية عبر اتفاقيات ترخيص حصري أو عقود غير حصرية لتقاسم الإيرادات.',
@@ -446,27 +516,27 @@ export const UI_TEXT: Record<
       viewAllCatalog: 'عرض الكتالوج الكامل',
     },
     discover: {
-      title: 'استكشف الدراما القصيرة',
+      title: 'استكشف المسلسلات',
       subtitle:
-        'ابحث وصفِّ كتالوج التوزيع النموذجي في دراما بلس حسب التصنيف أو نموذج الترخيص أو الكلمات المفتاحية.',
+        'ابحث وصفِّ كتالوج التوزيع التجريبي في دراما بلس حسب التصنيف أو نموذج الترخيص أو الكلمات المفتاحية.',
       searchPlaceholder: 'ابحث بالعنوان، المخرج، الموضوع، أو طاقم التمثيل...',
       genreFilterLabel: 'التصنيف',
       licensingFilterLabel: 'نموذج التوزيع',
       allLicensing: 'جميع الاتفاقيات',
       exclusiveLicensing: 'ترخيص حصري',
       revenueShareLicensing: 'تقاسم الإيرادات',
-      resultsCount: (count: number) => `عرض ${count} من المسلسلات النموذجية`,
+      resultsCount: (count: number) => `عرض ${count} من المسلسلات التجريبية`,
       resetFilters: 'إعادة ضبط الفلاتر',
       noResultsTitle: 'لم يتم العثور على أعمال مطابقة',
       noResultsBody:
-        'يرجى تعديل كلمات البحث أو إعادة ضبط فلاتر التصنيف والترخيص لعرض كافة العناوين النموذجية.',
+        'يرجى تعديل كلمات البحث أو إعادة ضبط فلاتر التصنيف والترخيص لعرض كافة العناوين التجريبية.',
     },
     details: {
       backToCatalog: 'العودة إلى الكتالوج',
       watchNow: 'ابدأ الحلقة 01',
       synopsisTitle: 'ملخص المسلسل',
       episodesTitle: 'دليل الحلقات والمعاينات التفاعلية',
-      productionSpecsTitle: 'ملف الإنتاج والتوزيع',
+      productionSpecsTitle: 'ملف الإنتاج والتوزيع (مثال تجريبي)',
       originLabel: 'بلد المنشأ',
       studioLabel: 'شريك الإنتاج',
       directorLabel: 'المخرج',
@@ -477,21 +547,21 @@ export const UI_TEXT: Record<
       episodePrefix: 'الحلقة',
       playEpisode: 'مشاهدة المعاينة',
       demoCatalogNotice:
-        'إدخال نموذجي توضيحي · البيانات والمعاينة التفاعلية مقدمة لأغراض تقييم المنصة.',
+        'تنبيه: هذا المسلسل وشخصياته وبيانات إنتاجه وحقوق توزيعه المعروضة هي أمثلة تجريبية فقط وليست محتوى مرخصاً أو شراكات مؤكدة.',
     },
     watch: {
       backToSeries: 'العودة لملف المسلسل',
       demoPlayerNotice:
-        'محرك المعاينة السينمائي التفاعلي · عرض توضيحي للكتالوج (بدون روابط فيديو خارجية)',
+        'محرك المعاينة السينمائي التفاعلي · المسلسلات والشخصيات وبيانات الإنتاج وحقوق التوزيع المعروضة هي أمثلة تجريبية وليست محتوى مرخصاً أو شراكات مؤكدة.',
       episodeListTitle: 'حلقات المسلسل',
       nowPlaying: 'يُعرض الآن',
       sceneLocationLabel: 'موقع المشهد',
       aspectModeCinema: '16:9 سينمائي',
       aspectModeVertical: '9:16 عمودي',
       subtitlesLangLabel: 'الترجمة',
-      subtitlesBoth: 'عربي + EN',
+      subtitlesBoth: 'مزدوج',
       subtitlesAr: 'العربية',
-      subtitlesEn: 'English',
+      subtitlesEn: 'الإنجليزية',
       subtitlesOff: 'إيقاف',
       speedLabel: 'السرعة',
       prevEpisode: 'الحلقة السابقة',
@@ -500,7 +570,7 @@ export const UI_TEXT: Record<
       licensingInquiries: 'استفسر عن حقوق الترخيص الإقليمي',
     },
     partnerships: {
-      kicker: 'الاستحواذ وتوزيع المحتوى · مدينة الكويت',
+      kicker: 'بوابة الشركاء والإنتاج · مدينة الكويت',
       title: 'شراكات الترخيص وتقاسم الإيرادات',
       subtitle:
         'تتعاون دراما بلس مع استوديوهات الإنتاج، المنتجين المستقلين، وأصحاب الحقوق لتوزيع واستثمار المسلسلات الدرامية القصيرة إقليمياً وعالمياً.',
@@ -512,7 +582,8 @@ export const UI_TEXT: Record<
       model2Title: '02. تقاسم الإيرادات غير الحصري',
       model2Body:
         'احتفظ بملكية الحقوق الأساسية مع توسيع نطاق الجمهور. تقارير ربع سنوية شفافة تستند إلى معدلات إكمال الحلقات والمشاهدة الفعلية.',
-      model2Meta: 'نوافذ عرض غير حصرية · كشوف تسوية ربع سنوية · تقارير أداء مباشرة',
+      model2Meta:
+        'نوافذ عرض غير حصرية · كشوف تسوية ربع سنوية · تقارير أداء مباشرة',
       model3Title: '03. التطوير المشترك وتوطين الصيغ',
       model3Body:
         'خدمات ما بعد الإنتاج، الترجمة والدبلجة باللهجات العربية، وإعادة التأطير العمودي 9:16 لكتالوجات الدراما القصيرة الدولية الداخلة إلى أسواق الخليج.',
@@ -523,61 +594,71 @@ export const UI_TEXT: Record<
         'تقديم ملخص العمل، عدد الحلقات، النطاق الجغرافي المتاح، ووثائق ملكية الحقوق إلى مكتب التراخيص في مدينة الكويت.',
       step2Title: '02. الفحص الفني والماستر ثنائي اللغة',
       step2Body:
-        'يراجع فريقنا الفني مستويات المزج الصوتي، مزامنة الترجمة (العربية والإنجليزية)، وتوافق أبعاد العرض.',
+        'يراجع فريقنا الفني مستويات المزج الصوتي، مزامنة الترجمة، وتوافق أبعاد العرض.',
       step3Title: '03. توقيع الاتفاقية والإطلاق على المنصة',
       step3Body:
         'عقب إبرام العقد، يُجدول العمل للإطلاق ضمن باقاتنا المختارة مع حماية كاملة للحقوق وتقارير أداء دورية.',
       specsTitle: 'المعايير الفنية والتحريرية للتسليم',
-      specFormat: 'أبعاد العرض: عمودي أصلي 9:16 (1080×1920) أو ماستر سينمائي 16:9 (3840×2160)',
+      specFormat:
+        'أبعاد العرض: عمودي أصلي 9:16 (1080×1920) أو ماستر سينمائي 16:9 (3840×2160)',
       specEpisodeLength: 'مدة الحلقة: من 90 إلى 180 ثانية لكل حلقة قصيرة',
-      specSeriesArc: 'هيكل الموسم: من 5 إلى 60 حلقة متسلسلة لكل قوس درامي مكتمل',
-      specRights: 'الوثائق: يشترط تقديم إثبات ملكية حقوق التوزيع وبيانات حقوق الموسيقى',
+      specSeriesArc:
+        'هيكل الموسم: من 5 إلى 60 حلقة متسلسلة لكل قوس درامي مكتمل',
+      specRights:
+        'الوثائق: يشترط تقديم إثبات ملكية حقوق التوزيع وبيانات حقوق الموسيقى',
       ctaTitle: 'قدّم كتالوج أعمالك لمراجعة الاستحواذ',
       ctaBody:
         'تواصل مباشرة مع مكتب التراخيص والاستحواذ عبر البريد licensing@dramaplusapp.com أو أرسل ملف الشراكة أدناه.',
       ctaButton: 'تواصل مع مكتب التراخيص',
     },
     about: {
-      kicker: 'الملف المؤسسي · dramaplusapp.com',
-      title: 'عن دراما بلس',
+      kicker: 'مميزات التطبيق والملف المؤسسي · dramaplusapp.com',
+      title: 'مميزات التطبيق وعن دراما بلس',
       subtitle:
-        'تتخذ دراما بلس من مدينة الكويت مقراً لها، وهي منصة رقمية متخصصة في توزيع وبث الدراما القصيرة المسلسلة ذات القيمة الإنتاجية السينمائية.',
+        'تتخذ دراما بلس من مدينة الكويت مقراً لها، وهي المنصة الرقمية الرائدة في توزيع وبث الدراما القصيرة والعمودية ذات القيمة الإنتاجية السينمائية.',
       missionTitle: 'لماذا الدراما القصيرة المسلسلة',
       missionBody:
         'يتطلع الجمهور المعاصر إلى سرد سينمائي رفيع المستوى يناسب إيقاع الحياة اليومية. تجمع دراما بلس بين القيمة الإنتاجية العالية—من إضاءة متقنة وأداء تمثيلي قوي ونصوص محكمة—وبين حلقات مكثفة مدتها دقيقتان إلى ثلاث دقائق مصممة للهواتف ومختلف الشاشات.',
       kuwaitHubTitle: 'انطلاقاً من مدينة الكويت إلى الشرق الأوسط والعالم',
       kuwaitHubBody:
-        'من قلب مدينة الكويت، الرائدة تاريخياً في صناعة الدراما الخليجية والإنتاج التلفزيوني، تدعم دراما بلس السرد الدرامي الإقليمي وتعقد شراكات مع أصحاب الحقوق الدوليين لتقديم أعمال متميزة لجمهور اللغتين العربية والإنجليزية.',
-      standardsTitle: 'ركائز المنصة',
+        'من قلب مدينة الكويت، الرائدة تاريخياً في صناعة الدراما الخليجية والإنتاج التلفزيوني، تدعم دراما بلس السرد الدرامي الإقليمي وتعقد شراكات مع أصحاب الحقوق الدوليين لتقديم أعمال متميزة.',
+      standardsTitle: 'مميزات التطبيق وركائز المنصة',
       standard1Title: '01. حقوق موثقة واحترام للمنتجين',
       standard1Body:
         'يخضع كل عمل يُوزع عبر دراما بلس لاتفاقيات ترخيص تعاقدية واضحة أو عقود تقاسم إيرادات مع أصحاب الحقوق المعتمدين.',
       standard2Title: '02. تجربة ثنائية اللغة أصيلة',
       standard2Body:
-        'مصممة بالكامل لدعم التصفح السلس باللغتين العربية (RTL) والإنجليزية (LTR) مع ترجمة احترافية وتصنيف تحريري دقيق.',
+        'مصممة بالكامل لدعم التصفح السلس باللغتين العربية والإنجليزية مع ترجمة احترافية وتصنيف تحريري دقيق.',
       standard3Title: '03. جودة سينمائية مصممة للهاتف أولاً',
       standard3Body:
         'بنية عرض متطورة توازن بين راحة المشاهدة العمودية عبر الهاتف والتكوين البصري السينمائي الواسع.',
+      previewSectionTitle: 'معاينة كاملة للهيدر والفوتر على شاشة الهاتف',
+      previewSectionSubtitle:
+        'محاكاة مباشرة بعرض شاشة الهاتف لإظهار تطابق الهيدر والشعار والتاج الأحمر وعبارة «دراما قصيرة استثنائية» وتفاصيل الفوتر حرفياً مع الصورة المرجعية.',
       corporateFactsTitle: 'الدليل المؤسسي',
+      platformNameLabel: 'اسم المنصة',
       hqLabel: 'المقر الرئيسي',
-      hqValue: 'مدينة الكويت، دولة الكويت',
-      domainLabel: 'النطاق الرسمي',
-      domainValue: 'dramaplusapp.com',
+      hqValue: 'مدينة الكويت، الكويت',
+      domainLabel: 'الموقع الرسمي',
+      domainValue: 'https://dramaplusapp.com',
+      supportDeskLabel: 'الدعم الفني والاستفسارات',
       licensingDeskLabel: 'مكتب التراخيص والاستحواذ',
       businessModelLabel: 'نموذج الأعمال',
-      businessModelValue: 'ترخيص المحتوى وتوزيع الدراما القصيرة بنظام تقاسم الإيرادات',
+      businessModelValue:
+        'ترخيص المحتوى وتوزيع الدراما القصيرة بنظام تقاسم الإيرادات',
     },
     contact: {
-      kicker: 'الاستحواذ والاتصال المؤسسي',
+      kicker: 'الاستحواذ والدعم الفني',
       title: 'تواصل مع دراما بلس',
       subtitle:
-        'لمقترحات ترخيص المحتوى، شراكات الإنتاج، استفسارات التوزيع، أو التواصل الإعلامي، يسعدنا تواصلكم مع فريقنا في مدينة الكويت.',
-      directDeskTitle: 'مكتب التراخيص والتواصل المباشر',
+        'لمقترحات ترخيص المحتوى، شراكات الإنتاج، الدعم الفني، أو استفسارات التوزيع، يسعدنا تواصلكم مع فريقنا في مدينة الكويت.',
+      directDeskTitle: 'مكتب التراخيص والدعم المباشر',
       emailLabel: 'البريد الرسمي للتراخيص',
+      supportEmailLabel: 'الدعم الفني والاستفسارات',
       hqAddressLabel: 'موقع المقر الرئيسي',
-      hqAddressValue: 'مدينة الكويت، دولة الكويت',
+      hqAddressValue: 'مدينة الكويت، الكويت',
       businessHoursLabel: 'ساعات العمل الرسمية',
-      businessHoursValue: 'الأحد – الخميس · 09:00 – 17:00 (توقيت الكويت GMT+3)',
+      businessHoursValue: 'الأحد – الخميس · 09:00 – 17:00 (توقيت الكويت)',
       formTitle: 'إرسال طلب ترخيص أو شراكة توزيع',
       nameLabel: 'الاسم الكامل',
       namePlaceholder: 'أدخل اسمك الكامل',
@@ -604,26 +685,44 @@ export const UI_TEXT: Record<
       sendAnother: 'إرسال استفسار آخر',
     },
     legal: {
-      kicker: 'الحوكمة والامتثال القانوني · dramaplusapp.com',
+      kicker: 'القوانين والامتثال · dramaplusapp.com',
       title: 'سياسة الخصوصية وشروط الاستخدام',
       subtitle:
         'المعايير التنظيمية، حقوق الملكية الفكرية، وضوابط خصوصية البيانات التي تحكم منصة دراما بلس للتوزيع الرقمي.',
       privacyTab: 'سياسة الخصوصية',
-      termsTab: 'شروط الاستخدام وإشعار التراخيص',
+      termsTab: 'شروط الاستخدام',
       lastUpdated: 'تاريخ السريان: ديسمبر 2026 · الاختصاص القضائي: دولة الكويت',
     },
     footer: {
-      tagline:
-        'منصة رقمية لتوزيع وبث الدراما القصيرة، تعقد شراكات مع شركات الإنتاج وأصحاب حقوق المحتوى عبر اتفاقيات الترخيص وتقاسم الإيرادات.',
-      headquarters: 'المقر الرئيسي: مدينة الكويت، الكويت',
-      navigation: 'أقسام المنصة',
-      legalAndPolicy: 'الحوكمة والشؤون القانونية',
+      description:
+        'منصة البث الرقمي الرائدة للمسلسلات القصيرة والعمودية في العالم العربي. نقدم تجربة مشاهدة مبتكرة تجمع بين الجودة السينمائية والسرعة.',
+      supportLabel: 'الدعم الفني والاستفسارات:',
+      quickLinksTitle: 'روابط سريعة',
+      homeLink: 'الرئيسية',
+      discoverLink: 'استكشف المسلسلات',
+      appFeaturesLink: 'مميزات التطبيق',
+      partnersLink: 'بوابة الشركاء والإنتاج',
+      legalTitle: 'القوانين والامتثال',
       privacyPolicy: 'سياسة الخصوصية',
       termsOfService: 'شروط الاستخدام',
-      licensingContact: 'مكتب التراخيص',
-      copyright: '© 2026 دراما بلس (dramaplusapp.com). جميع الحقوق محفوظة.',
+      downloadOfficialApp: 'تحميل التطبيق الرسمي',
+      platformNameLabel: 'اسم المنصة:',
+      headquartersLabel: 'المقر الرئيسي:',
+      headquartersValue: 'مدينة الكويت، الكويت',
+      websiteLabel: 'الموقع:',
+      copyright:
+        '© 2026 Drama Plus (https://dramaplusapp.com) — مدينة الكويت، الكويت. جميع الحقوق محفوظة.',
       demoDisclaimer:
-        'بيئة عرض توضيحية: كافة الأعمال والمعاينات التفاعلية المدرجة تمثل محتوى نموذجياً لأغراض استعراض المنصة.',
+        'تنبيه هام: المسلسلات والشخصيات وبيانات الإنتاج وحقوق التوزيع المعروضة هي أمثلة تجريبية وتوضيحية فقط، وليست محتوى مرخصاً أو شراكات مؤكدة.',
+    },
+    modal: {
+      comingSoonTitle: 'تطبيق Drama Plus الرسمي قريباً',
+      comingSoonBody:
+        'ملف التطبيق الرسمي أو رابط المتجر لتطبيق Drama Plus غير متاح للتحميل حالياً وسيتم إطلاقه قريباً على الهواتف الذكية. يمكنك حالياً تصفح الأمثلة التجريبية ومشاهدة المعاينات عبر الموقع الرسمي',
+      supportPrefix: 'الدعم الفني والاستفسارات:',
+      continueBrowsing: 'حسناً، متابعة التصفح',
+      mobilePreviewHeader: 'معاينة الهيدر والفوتر على شاشة الهاتف',
+      closeLabel: 'إغلاق',
     },
   },
 };

@@ -75,15 +75,32 @@ export const ContactPage: React.FC<ContactPageProps> = ({ lang }) => {
           <div className="space-y-5 pt-2">
             <div className="flex items-start gap-3.5">
               <Mail className="w-5 h-5 text-[#C81E32] shrink-0 mt-0.5" />
-              <div>
+              <div className="min-w-0">
                 <div className="text-xs text-[#8F7A7E] mb-1">
                   {t.emailLabel}
                 </div>
                 <a
                   href="mailto:licensing@dramaplusapp.com"
-                  className="text-base font-mono-tabular font-semibold text-[#F59E0B] hover:underline"
+                  dir="ltr"
+                  className="text-sm sm:text-base font-mono-tabular font-semibold text-[#F59E0B] hover:underline break-all sm:break-normal"
                 >
                   licensing@dramaplusapp.com
+                </a>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5">
+              <Mail className="w-5 h-5 text-[#C81E32] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-xs text-[#8F7A7E] mb-1">
+                  {t.supportEmailLabel}
+                </div>
+                <a
+                  href="mailto:support@dramaplusapp.com"
+                  dir="ltr"
+                  className="text-sm sm:text-base font-mono-tabular font-semibold text-[#F87171] hover:underline break-all sm:break-normal"
+                >
+                  support@dramaplusapp.com
                 </a>
               </div>
             </div>

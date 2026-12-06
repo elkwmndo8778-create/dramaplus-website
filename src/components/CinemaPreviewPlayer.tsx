@@ -41,9 +41,14 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(true);
-  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>('both');
+  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>(lang);
   const [aspectMode, setAspectMode] = useState<AspectMode>('cinema');
   const [imageLoaded, setImageLoaded] = useState<boolean>(false);
+
+  // Sync default subtitle mode when global language changes
+  useEffect(() => {
+    setSubtitleMode(lang);
+  }, [lang]);
 
   // Reset time when episode changes
   useEffect(() => {
@@ -281,13 +286,13 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
         className="relative bg-[#050304] border border-[#2C1218] rounded-lg overflow-hidden select-none"
       >
         {/* Top Player Toolbar: Scene Setting + Aspect Ratio Switch */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#0C0507] border-b border-[#220E13] text-xs text-[#B8A6A9]">
-          <div className="flex items-center gap-2 truncate">
-            <span className="font-semibold text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#0C0507] border-b border-[#220E13] text-xs text-[#B8A6A9]">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="font-semibold text-white truncate">
               {series.title[lang]}
             </span>
             <span aria-hidden="true">·</span>
-            <span>
+            <span className="shrink-0">
               {lang === 'en' ? `Episode ${episode.number}` : `الحلقة ${episode.number}`}
             </span>
             <span aria-hidden="true">·</span>
@@ -324,13 +329,13 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
         </div>
 
         {/* Canvas Viewport (16:9 Cinema or 9:16 Vertical Short-Drama Frame) */}
-        <div className="relative flex items-center justify-center bg-[#040203] py-0">
+        <div className="relative flex items-center justify-center bg-[#040203] px-2 py-0 overflow-hidden">
           <div
             onClick={() => setIsPlaying((p) => !p)}
             className={`relative cursor-pointer overflow-hidden ${
               aspectMode === 'cinema'
                 ? 'w-full aspect-video max-h-[560px]'
-                : 'w-[310px] sm:w-[350px] aspect-[9/16] my-4 rounded-lg border border-[#32141B]'
+                : 'w-full max-w-[265px] sm:max-w-[350px] aspect-[9/16] my-4 rounded-lg border border-[#32141B]'
             }`}
           >
             <canvas

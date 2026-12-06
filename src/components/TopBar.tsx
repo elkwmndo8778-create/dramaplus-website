@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Download, Menu, X, Smartphone } from 'lucide-react';
+import { Download, Menu, X, Smartphone, Globe } from 'lucide-react';
 import { Language, PageRoute } from '../types/drama';
-import { RedCrownIcon } from './BrandLogo';
+import { UI_TEXT } from '../data/translations';
+import { BrandLogo } from './BrandLogo';
 
 interface TopBarProps {
   lang: Language;
@@ -21,6 +22,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenMobilePreview,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const t = UI_TEXT[lang];
+  const isAr = lang === 'ar';
 
   const handleNavClick = (
     route: PageRoute,
@@ -33,8 +36,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <>
       <header
-        dir="rtl"
-        className="sticky top-0 z-40 bg-[#090508]/95 backdrop-blur-md border-b border-[#2A1018] shadow-[0_6px_30px_rgba(180,18,45,0.12)]"
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="sticky top-0 z-40 w-full max-w-full overflow-hidden bg-[#090508]/95 backdrop-blur-md border-b border-[#2A1018] shadow-[0_6px_30px_rgba(180,18,45,0.12)]"
       >
         {/* Subtle Red Ambient Glow Bar at Top */}
         <div
@@ -42,48 +45,20 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="pointer-events-none absolute inset-x-0 top-0 h-full bg-gradient-to-l from-[#4A0D1A]/25 via-[#22070E]/15 to-transparent"
         />
 
-        <div className="relative max-w-[1280px] mx-auto px-3 sm:px-6 h-20 sm:h-22 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Right Zone (in RTL): 3D 'D' Icon + Centered Drama Plus Wordmark with Red Crown & Arabic Subtitle */}
+        <div className="relative max-w-[1280px] mx-auto px-2.5 sm:px-6 h-18 sm:h-22 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Brand Zone: 3D 'D' Icon + Drama Plus Wordmark with Red Crown & Localized Tagline */}
           <button
             type="button"
             onClick={() => handleNavClick('home')}
-            aria-label="Drama Plus — دراما قصيرة استثنائية"
-            className="flex items-center gap-2.5 sm:gap-3.5 text-right cursor-pointer group focus-visible:outline-2 focus-visible:outline-[#E11D38] rounded-xl shrink-0"
+            aria-label={`${t.brandName} — ${t.brandTagline}`}
+            className="flex items-center cursor-pointer group focus-visible:outline-2 focus-visible:outline-[#E11D38] rounded-xl shrink-0 min-w-0"
           >
-            {/* 3D D Icon on the far right */}
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#13111C] p-1 border border-[#3F1624] shadow-[0_0_22px_rgba(225,29,56,0.35)] flex items-center justify-center shrink-0">
-              <img
-                src="/brand/drama-plus-icon.png"
-                alt="Drama Plus D Icon"
-                width={54}
-                height={54}
-                className="w-full h-full object-contain rounded-xl"
-              />
-            </div>
-
-            {/* Drama Plus Wordmark + Red Crown + "دراما قصيرة استثنائية" */}
-            <div className="flex flex-col items-end">
-              <div
-                dir="ltr"
-                className="relative inline-flex items-baseline gap-1.5 font-display font-extrabold tracking-tight leading-none pt-3"
-              >
-                <span className="text-white text-[21px] sm:text-[28px]">
-                  Drama
-                </span>
-                <span className="relative inline-block text-[#E11D38] text-[21px] sm:text-[28px]">
-                  <RedCrownIcon className="absolute -top-3.5 right-0.5 w-5 h-3.5 sm:w-6 sm:h-4 rotate-[8deg]" />
-                  Plus
-                </span>
-              </div>
-              <span className="text-[11px] sm:text-xs font-medium text-[#C8CBD4] mt-1 whitespace-nowrap">
-                دراما قصيرة استثنائية
-              </span>
-            </div>
+            <BrandLogo lang={lang} variant="header" />
           </button>
 
-          {/* Desktop Quick Nav Links (Visible on large screens without crowding mobile layout) */}
+          {/* Desktop Quick Nav Links */}
           <nav
-            aria-label="روابط التنقل الرئيسية"
+            aria-label={t.footer.quickLinksTitle}
             className="hidden xl:flex items-center gap-6 text-sm font-medium text-[#C8CBD4]"
           >
             <button
@@ -93,7 +68,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 currentRoute === 'home' ? 'text-white font-bold' : ''
               }`}
             >
-              الرئيسية
+              {t.nav.home}
             </button>
             <button
               type="button"
@@ -102,7 +77,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 currentRoute === 'discover' ? 'text-white font-bold' : ''
               }`}
             >
-              استكشف المسلسلات
+              {t.nav.discover}
             </button>
             <button
               type="button"
@@ -111,7 +86,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 currentRoute === 'about' ? 'text-white font-bold' : ''
               }`}
             >
-              مميزات التطبيق
+              {t.nav.appFeatures}
             </button>
             <button
               type="button"
@@ -120,32 +95,43 @@ export const TopBar: React.FC<TopBarProps> = ({
                 currentRoute === 'partnerships' ? 'text-white font-bold' : ''
               }`}
             >
-              بوابة الشركاء والإنتاج
+              {t.nav.partnerships}
             </button>
           </nav>
 
-          {/* Left Zone (in RTL): Prominent Red Download Button + Side Menu Button */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            {/* Prominent Red Button: "حمّل التطبيق الآن" */}
+          {/* Action Zone: Desktop Language Switch + Prominent Red Download Button (Coming Soon trigger) + Side Menu Button */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            {/* Desktop/Tablet Header Language Toggle Button (On small mobile, language toggle sits in the utility bar right below & inside drawer to prevent overflow) */}
+            <button
+              type="button"
+              onClick={onToggleLanguage}
+              className="hidden md:inline-flex px-3 py-2 rounded-xl bg-[#141318] hover:bg-[#1E1C24] border border-[#2C2A35] text-xs font-semibold text-[#E5E7EB] hover:text-white items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#F87171] shrink-0" />
+              <span>{t.nav.switchLang}</span>
+            </button>
+
+            {/* Prominent Red Button (Strictly a button, not an external/fake APK link): "حمّل التطبيق الآن" / "Download App Now" */}
             <button
               type="button"
               onClick={onRequestAppDownload}
-              className="px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-gradient-to-b from-[#F42A4B] to-[#D41736] hover:from-[#FF3858] hover:to-[#E11D38] text-white font-bold text-xs sm:text-sm leading-tight shadow-[0_0_24px_rgba(244,42,75,0.48)] border border-[#FF5E77]/40 flex items-center gap-2 transition-transform active:scale-95 cursor-pointer shrink-0"
+              aria-haspopup="dialog"
+              className="px-2.5 sm:px-5 py-2 sm:py-3 rounded-full bg-gradient-to-b from-[#F42A4B] to-[#D41736] hover:from-[#FF3858] hover:to-[#E11D38] text-white font-bold text-[11px] sm:text-sm leading-tight shadow-[0_0_24px_rgba(244,42,75,0.48)] border border-[#FF5E77]/40 flex items-center gap-1 sm:gap-2 transition-transform active:scale-95 cursor-pointer shrink-0"
             >
-              <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span className="text-center leading-snug">
-                حمّل التطبيق الآن
+              <Download className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" />
+              <span className="text-center leading-tight whitespace-nowrap">
+                {t.nav.downloadAppNow}
               </span>
             </button>
 
-            {/* Side Menu Icon Button (Far Left in RTL) */}
+            {/* Side Menu Icon Button */}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              aria-label="فتح القائمة الجانبية"
-              className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#141318] hover:bg-[#1E1C24] border border-[#2C2A35] text-[#E5E7EB] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label={t.nav.openMenu}
+              className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#141318] hover:bg-[#1E1C24] border border-[#2C2A35] text-[#E5E7EB] flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
-              <Menu className="w-5 h-5 sm:w-6 sm:h-6" />
+              <Menu className="w-4 h-4 sm:w-6 sm:h-6" />
             </button>
           </div>
         </div>
@@ -154,12 +140,14 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Side Navigation Drawer */}
       {drawerOpen && (
         <div
-          dir="rtl"
+          dir={isAr ? 'rtl' : 'ltr'}
           className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-xs"
           onClick={() => setDrawerOpen(false)}
         >
           <aside
-            className="w-full max-w-xs bg-[#0B0609] border-r border-[#2E121B] h-full p-6 flex flex-col justify-between overflow-y-auto shadow-2xl"
+            className={`w-full max-w-xs bg-[#0B0609] ${
+              isAr ? 'border-r' : 'border-l'
+            } border-[#2E121B] h-full p-6 flex flex-col justify-between overflow-y-auto shadow-2xl`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-6">
@@ -179,7 +167,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  aria-label="إغلاق القائمة"
+                  aria-label={t.nav.closeMenu}
                   className="w-9 h-9 rounded-xl bg-[#161218] border border-[#2C2229] text-[#C8CBD4] hover:text-white flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -189,63 +177,63 @@ export const TopBar: React.FC<TopBarProps> = ({
               {/* Quick Links List */}
               <div className="space-y-2">
                 <div className="text-xs font-bold text-[#8F7A7E] px-2">
-                  روابط سريعة
+                  {t.footer.quickLinksTitle}
                 </div>
                 <nav className="flex flex-col space-y-1 text-base font-medium">
                   <button
                     type="button"
                     onClick={() => handleNavClick('home')}
-                    className={`text-right px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`text-start px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
                       currentRoute === 'home'
                         ? 'bg-[#250C14] text-white font-bold'
                         : 'text-[#D1D5DB] hover:bg-[#170A0F] hover:text-white'
                     }`}
                   >
-                    الرئيسية
+                    {t.nav.home}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavClick('discover')}
-                    className={`text-right px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`text-start px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
                       currentRoute === 'discover'
                         ? 'bg-[#250C14] text-white font-bold'
                         : 'text-[#D1D5DB] hover:bg-[#170A0F] hover:text-white'
                     }`}
                   >
-                    استكشف المسلسلات
+                    {t.nav.discover}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavClick('about')}
-                    className={`text-right px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`text-start px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
                       currentRoute === 'about'
                         ? 'bg-[#250C14] text-white font-bold'
                         : 'text-[#D1D5DB] hover:bg-[#170A0F] hover:text-white'
                     }`}
                   >
-                    مميزات التطبيق
+                    {t.nav.appFeatures}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavClick('partnerships')}
-                    className={`text-right px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`text-start px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
                       currentRoute === 'partnerships'
                         ? 'bg-[#250C14] text-white font-bold'
                         : 'text-[#D1D5DB] hover:bg-[#170A0F] hover:text-white'
                     }`}
                   >
-                    بوابة الشركاء والإنتاج
+                    {t.nav.partnerships}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavClick('contact')}
-                    className={`text-right px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`text-start px-3 py-2.5 rounded-lg transition-colors cursor-pointer ${
                       currentRoute === 'contact'
                         ? 'bg-[#250C14] text-white font-bold'
                         : 'text-[#D1D5DB] hover:bg-[#170A0F] hover:text-white'
                     }`}
                   >
-                    تواصل معنا
+                    {t.nav.contact}
                   </button>
                 </nav>
               </div>
@@ -253,22 +241,22 @@ export const TopBar: React.FC<TopBarProps> = ({
               {/* Legal & Compliance Links */}
               <div className="space-y-2 pt-2 border-t border-[#220E14]">
                 <div className="text-xs font-bold text-[#8F7A7E] px-2">
-                  القوانين والامتثال
+                  {t.footer.legalTitle}
                 </div>
                 <nav className="flex flex-col space-y-1 text-sm font-medium">
                   <button
                     type="button"
                     onClick={() => handleNavClick('legal', 'privacy')}
-                    className="text-right px-3 py-2 rounded-lg text-[#B8A6A9] hover:bg-[#170A0F] hover:text-white transition-colors cursor-pointer"
+                    className="text-start px-3 py-2 rounded-lg text-[#B8A6A9] hover:bg-[#170A0F] hover:text-white transition-colors cursor-pointer"
                   >
-                    سياسة الخصوصية (Privacy Policy)
+                    {t.footer.privacyPolicy}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavClick('legal', 'terms')}
-                    className="text-right px-3 py-2 rounded-lg text-[#B8A6A9] hover:bg-[#170A0F] hover:text-white transition-colors cursor-pointer"
+                    className="text-start px-3 py-2 rounded-lg text-[#B8A6A9] hover:bg-[#170A0F] hover:text-white transition-colors cursor-pointer"
                   >
-                    شروط الاستخدام (Terms of Service)
+                    {t.footer.termsOfService}
                   </button>
                 </nav>
               </div>
@@ -285,8 +273,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#181016] hover:bg-[#24151F] border border-[#3B1926] text-xs font-semibold text-[#F87171] flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Smartphone className="w-4 h-4" />
-                  <span>معاينة الهيدر والفوتر على الهاتف</span>
+                  <Smartphone className="w-4 h-4 shrink-0" />
+                  <span>{t.nav.mobilePreviewBtn}</span>
                 </button>
               )}
 
@@ -296,10 +284,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setDrawerOpen(false);
                   onRequestAppDownload();
                 }}
+                aria-haspopup="dialog"
                 className="w-full py-3 px-4 rounded-xl bg-gradient-to-b from-[#F42A4B] to-[#D41736] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(244,42,75,0.35)] cursor-pointer"
               >
-                <Download className="w-4 h-4" />
-                <span>حمّل التطبيق الآن</span>
+                <Download className="w-4 h-4 shrink-0" />
+                <span>{t.nav.downloadAppNow}</span>
               </button>
 
               <button
@@ -310,9 +299,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 }}
                 className="w-full py-2 text-xs font-medium text-[#9CA3AF] hover:text-white text-center cursor-pointer"
               >
-                {lang === 'ar'
-                  ? 'Switch Interface to English'
-                  : 'تغيير لغة الواجهة إلى العربية'}
+                {t.nav.switchLang}
               </button>
             </div>
           </aside>
