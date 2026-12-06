@@ -52,8 +52,39 @@ function getInitialLanguage(): Language {
   return 'ar';
 }
 
+const PATH_TO_ROUTE: Record<string, PageRoute> = {
+  '/': 'home',
+  '/home': 'home',
+  '/discover': 'discover',
+  '/details': 'details',
+  '/watch': 'watch',
+  '/partnerships': 'partnerships',
+  '/about': 'about',
+  '/features': 'about',
+  '/contact': 'contact',
+  '/legal': 'legal',
+  '/privacy': 'legal',
+  '/terms': 'legal',
+};
+
+const ROUTE_TO_PATH: Record<PageRoute, string> = {
+  home: '/',
+  discover: '/discover',
+  details: '/details',
+  watch: '/watch',
+  partnerships: '/partnerships',
+  about: '/about',
+  contact: '/contact',
+  legal: '/legal',
+};
+
 function getInitialRoute(): PageRoute {
   try {
+    const cleanPath =
+      window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    if (cleanPath !== '/' && PATH_TO_ROUTE[cleanPath]) {
+      return PATH_TO_ROUTE[cleanPath];
+    }
     const saved = window.localStorage.getItem(ROUTE_STORAGE_KEY) as PageRoute;
     if (saved && VALID_ROUTES.includes(saved)) {
       return saved;
@@ -90,6 +121,10 @@ function getInitialEpisodeNum(): number {
 
 function getInitialLegalTab(): 'privacy' | 'terms' {
   try {
+    const cleanPath =
+      window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    if (cleanPath === '/terms') return 'terms';
+    if (cleanPath === '/privacy') return 'privacy';
     const saved = window.localStorage.getItem(LEGAL_TAB_STORAGE_KEY);
     if (saved === 'privacy' || saved === 'terms') {
       return saved;
@@ -130,7 +165,7 @@ export default function App() {
     }
   }, [lang]);
 
-  // Persist current route, series, episode, and legal tab across page refreshes
+  // Persist current route, series, episode, legal tab, and sync URL path across page refreshes
   useEffect(() => {
     try {
       window.localStorage.setItem(ROUTE_STORAGE_KEY, currentRoute);
@@ -140,8 +175,12 @@ export default function App() {
         String(activeEpisodeNumber)
       );
       window.localStorage.setItem(LEGAL_TAB_STORAGE_KEY, legalInitialSection);
+      const targetPath = ROUTE_TO_PATH[currentRoute] || '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState({ route: currentRoute }, '', targetPath);
+      }
     } catch {
-      // Ignore storage errors
+      // Ignore storage/history errors
     }
   }, [
     currentRoute,
@@ -149,6 +188,20 @@ export default function App() {
     activeEpisodeNumber,
     legalInitialSection,
   ]);
+
+  // Handle browser back/forward navigation on internal paths
+  useEffect(() => {
+    const onPopState = () => {
+      const cleanPath =
+        window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+      const matched = PATH_TO_ROUTE[cleanPath];
+      if (matched) {
+        setCurrentRoute(matched);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Synchronize document title per route and language
   useEffect(() => {
