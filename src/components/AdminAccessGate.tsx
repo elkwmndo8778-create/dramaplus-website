@@ -78,6 +78,10 @@ const ERROR_MESSAGES: Record<
     ar: 'إعدادات Firebase Web غير مكتملة في متغيرات البيئة. تم منع الدخول تلقائياً (Fail Closed).',
     en: 'Firebase Web environment variables are incomplete. Access is blocked (Fail Closed).',
   },
+  FIREBASE_INIT_ERROR: {
+    ar: 'تعذّر تهيئة Firebase Web SDK في بيئة المتصفح الحالية. تم منع الدخول تلقائياً (Fail Closed).',
+    en: 'Failed to initialize Firebase Web SDK in this browser environment. Access is blocked (Fail Closed).',
+  },
   ADMINS_PERMISSION_DENIED: {
     ar: 'رفض الخادم قراءة وثيقة الإدارة (PERMISSION_DENIED). قد تختلف قواعد Firestore المنشورة عن الملف المرجعي.',
     en: 'Firestore denied reading the admin record (PERMISSION_DENIED). Deployed rules may differ from the reference file.',
@@ -150,6 +154,31 @@ function formatSignInError(code: string, isAr: boolean): string {
       ? 'بيانات تسجيل الدخول غير صحيحة.'
       : 'Invalid sign-in credentials.';
   }
+  if (code.includes('popup-blocked')) {
+    return isAr
+      ? 'تم حظر نافذة تسجيل الدخول المنبثقة من المتصفح. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.'
+      : 'The sign-in popup was blocked by your browser. Please allow popups and try again.';
+  }
+  if (code.includes('unauthorized-domain')) {
+    return isAr
+      ? 'هذا النطاق غير مضاف ضمن النطاقات المصرح بها (Authorized Domains) في Firebase Authentication.'
+      : 'This domain is not listed in Firebase Authentication Authorized Domains.';
+  }
+  if (code.includes('operation-not-supported-in-this-environment')) {
+    return isAr
+      ? 'بيئة المتصفح الحالية لا تدعم نافذة تسجيل الدخول المنبثقة لحساب Google.'
+      : 'This browser environment does not support popup sign-in for Google.';
+  }
+  if (code.includes('account-exists-with-different-credential')) {
+    return isAr
+      ? 'هذا الحساب مرتبط بمزوّد تسجيل دخول مختلف في Firebase Authentication.'
+      : 'This account is linked to a different sign-in provider in Firebase Authentication.';
+  }
+  if (code.includes('operation-not-allowed')) {
+    return isAr
+      ? 'طريقة تسجيل الدخول هذه غير مفعّلة حالياً في Firebase Authentication.'
+      : 'This sign-in method is not currently enabled in Firebase Authentication.';
+  }
   if (code.includes('too-many-requests')) {
     return isAr
       ? 'تم تجاوز عدد المحاولات المسموح بها مؤقتاً. يرجى المحاولة لاحقاً.'
@@ -170,8 +199,16 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
   onBackToSite,
   children,
 }) => {
-  const { session, signIn, signInBusy, signInError, revalidate, logout } =
-    useAdminSession();
+  const {
+    session,
+    signIn,
+    signInWithGoogle,
+    signInBusy,
+    signInMethodBusy,
+    signInError,
+    revalidate,
+    logout,
+  } = useAdminSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -263,84 +300,145 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
           </div>
         )}
 
-        {/* State: unauthenticated (visitor) — Sign-In ONLY, no account registration */}
+        {/* State: unauthenticated (visitor) — Google Sign-In + Email/Password (no account registration) */}
         {session.status === 'unauthenticated' && (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-5">
             <p className="text-sm text-[#C9B9BC] leading-relaxed">
               {isAr
-                ? 'سجّل الدخول بحساب إداري قائم ومفعّل مسبقاً. لا يُنشئ هذا النموذج أي حسابات جديدة ولا يمنح صلاحيات تلقائياً.'
-                : 'Sign in with an existing, pre-authorized administrator account. This portal does not create accounts or grant permissions automatically.'}
+                ? 'سجّل الدخول بحساب إداري قائم ومفعّل مسبقاً. نجاح المصادقة لا يمنح الصلاحية تلقائياً قبل اكتمال التحقق من خادم Firestore.'
+                : 'Sign in with an existing, pre-authorized administrator account. Authentication alone does not grant access until live Firestore verification completes.'}
             </p>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="admin-email"
-                className="block text-xs font-semibold text-[#D4C5C7]"
-              >
-                {isAr ? 'البريد الإلكتروني' : 'Email Address'}
-              </label>
-              <input
-                id="admin-email"
-                type="email"
-                dir="ltr"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@dramaplusapp.com"
-                className="w-full rounded-xl bg-[#0A0507] border border-[#341622] focus:border-[#E11D38] focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder:text-[#6B5A5F]"
-              />
-            </div>
+            {/* Primary Option: Google Sign-In (select_account via popup) */}
+            <button
+              type="button"
+              disabled={signInBusy}
+              onClick={() => void signInWithGoogle()}
+              className="w-full py-3 px-4 rounded-xl bg-white hover:bg-[#F3F4F6] disabled:opacity-60 text-[#111827] text-sm font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-sm"
+            >
+              {signInMethodBusy === 'google' ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#111827]" />
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  className="w-4 h-4 shrink-0"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.29 14.29A7.22 7.22 0 0 1 4.91 12c0-.79.14-1.56.38-2.29v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76Z"
+                  />
+                </svg>
+              )}
+              <span>
+                {signInMethodBusy === 'google'
+                  ? isAr
+                    ? 'جاري تسجيل الدخول عبر Google...'
+                    : 'Signing in with Google...'
+                  : isAr
+                    ? 'تسجيل الدخول بحساب Google'
+                    : 'Sign in with Google'}
+              </span>
+            </button>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="admin-password"
-                className="block text-xs font-semibold text-[#D4C5C7]"
-              >
-                {isAr ? 'كلمة المرور' : 'Password'}
-              </label>
-              <input
-                id="admin-password"
-                type="password"
-                dir="ltr"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl bg-[#0A0507] border border-[#341622] focus:border-[#E11D38] focus:outline-none px-3.5 py-2.5 text-sm text-white"
-              />
+            <div className="flex items-center gap-3 text-xs text-[#7E6A70]">
+              <span className="h-px flex-1 bg-[#2A111B]" />
+              <span>
+                {isAr
+                  ? 'أو بالبريد الإلكتروني وكلمة المرور'
+                  : 'or with Email & Password'}
+              </span>
+              <span className="h-px flex-1 bg-[#2A111B]" />
             </div>
 
             {signInError && (
               <div
                 role="alert"
-                className="rounded-xl bg-[#2A0B14] border border-[#6E1A2D] px-3.5 py-2.5 text-xs text-[#FCA5A5]"
+                className="rounded-xl bg-[#2A0B14] border border-[#6E1A2D] px-3.5 py-2.5 space-y-1"
               >
-                {formatSignInError(signInError, isAr)}
+                <p className="text-xs text-[#FCA5A5]">
+                  {formatSignInError(signInError, isAr)}
+                </p>
+                <p dir="ltr" className="text-[11px] font-mono text-[#D69EA8]">
+                  Code: {signInError}
+                </p>
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={signInBusy}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-b from-[#F42A4B] to-[#D41736] hover:from-[#FF3858] hover:to-[#E11D38] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              {signInBusy ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Lock className="w-4 h-4" />
-              )}
-              <span>
-                {signInBusy
-                  ? isAr
-                    ? 'جاري تسجيل الدخول...'
-                    : 'Signing in...'
-                  : isAr
-                    ? 'تسجيل الدخول والتحقق'
-                    : 'Sign In & Verify'}
-              </span>
-            </button>
-          </form>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-email"
+                  className="block text-xs font-semibold text-[#D4C5C7]"
+                >
+                  {isAr ? 'البريد الإلكتروني' : 'Email Address'}
+                </label>
+                <input
+                  id="admin-email"
+                  type="email"
+                  dir="ltr"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@dramaplusapp.com"
+                  className="w-full rounded-xl bg-[#0A0507] border border-[#341622] focus:border-[#E11D38] focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder:text-[#6B5A5F]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-password"
+                  className="block text-xs font-semibold text-[#D4C5C7]"
+                >
+                  {isAr ? 'كلمة المرور' : 'Password'}
+                </label>
+                <input
+                  id="admin-password"
+                  type="password"
+                  dir="ltr"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full rounded-xl bg-[#0A0507] border border-[#341622] focus:border-[#E11D38] focus:outline-none px-3.5 py-2.5 text-sm text-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={signInBusy}
+                className="w-full py-3 px-4 rounded-xl bg-gradient-to-b from-[#F42A4B] to-[#D41736] hover:from-[#FF3858] hover:to-[#E11D38] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {signInMethodBusy === 'email' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Lock className="w-4 h-4" />
+                )}
+                <span>
+                  {signInMethodBusy === 'email'
+                    ? isAr
+                      ? 'جاري تسجيل الدخول...'
+                      : 'Signing in...'
+                    : isAr
+                      ? 'تسجيل الدخول والتحقق'
+                      : 'Sign In & Verify'}
+                </span>
+              </button>
+            </form>
+          </div>
         )}
 
         {/* State: denied */}
@@ -408,7 +506,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {session.authUser && (
+              {(session.authUser ||
+                session.errorCode !== 'FIREBASE_NOT_CONFIGURED') && (
                 <button
                   type="button"
                   onClick={() => void revalidate()}

@@ -1,0 +1,1693 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // 1. Core Auth, Role, Primary Owner & Suspension Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function adminDocPath(uid) {
+      return /databases/$(database)/documents/admins/$(uid);
+    }
+
+    function managedUserDocPath(uid) {
+      return /databases/$(database)/documents/managed_users/$(uid);
+    }
+
+    function ownerGuardPath() {
+      return /databases/$(database)/documents/app_config/owner_guard;
+    }
+
+    function seriesDocPath(seriesId) {
+      return /databases/$(database)/documents/series/$(seriesId);
+    }
+
+    function episodeDocPath(seriesId, episodeId) {
+      return /databases/$(database)/documents/series/$(seriesId)/episodes/$(episodeId);
+    }
+
+    // Single cached get() call per evaluation for caller's admin document
+    // Ensures isSignedIn() is evaluated BEFORE reading request.auth.uid
+    function isAuthedAdmin(uid) {
+      let d = get(adminDocPath(uid));
+      return d != null
+        && d.data.enabled == true
+        && d.data.role in ['owner', 'admin'];
+    }
+
+    function isAdmin() {
+      return isSignedIn() && isAuthedAdmin(request.auth.uid);
+    }
+
+    function isAuthedOwnerAdmin(uid) {
+      let d = get(adminDocPath(uid));
+      return d != null
+        && d.data.enabled == true
+        && d.data.role == 'owner';
+    }
+
+    function isOwnerAdmin() {
+      return isSignedIn() && isAuthedOwnerAdmin(request.auth.uid);
+    }
+
+    // Strictly verifies that the caller is the single immutable Primary Owner
+    // in both /admins/{uid} (role == 'owner', enabled == true, isPrimaryOwner == true)
+    // and /app_config/owner_guard (primaryOwnerUid == request.auth.uid)
+    function isAuthedPrimaryOwner(uid) {
+      let d = get(adminDocPath(uid));
+      let g = get(ownerGuardPath());
+      return d != null
+        && d.data.enabled == true
+        && d.data.role == 'owner'
+        && isPrimaryOwnerDoc(d.data)
+        && g != null
+        && g.data.primaryOwnerUid == uid;
+    }
+
+    function isCallerPrimaryOwner() {
+      return isSignedIn() && isAuthedPrimaryOwner(request.auth.uid);
+    }
+
+    function isAuthedModeratorOrAdmin(uid) {
+      let d = get(adminDocPath(uid));
+      return d != null
+        && d.data.enabled == true
+        && d.data.role in ['owner', 'admin', 'moderator'];
+    }
+
+    function isModeratorOrAdmin() {
+      return isSignedIn() && isAuthedModeratorOrAdmin(request.auth.uid);
+    }
+
+    function isTargetRegisteredOwner(targetUid) {
+      let d = get(adminDocPath(targetUid));
+      return d != null && d.data.role == 'owner';
+    }
+
+    function isTargetRegisteredOwnerAfter(targetUid) {
+      let d = getAfter(adminDocPath(targetUid));
+      return d != null && d.data.role == 'owner' && d.data.enabled == true;
+    }
+
+    function isPrimaryOwnerDoc(adminData) {
+      return adminData.get('isPrimaryOwner', false) == true;
+    }
+
+    function isVerifiedPrimaryOwnerEmailToken() {
+      return isSignedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') == 'elkwmndo8778@gmail.com';
+    }
+
+    // True when targetUid is protected as the immutable primary owner in /app_config/owner_guard
+    // or carries isPrimaryOwner == true in /admins/{targetUid}
+    function isProtectedPrimaryOwner(targetUid) {
+      let g = get(ownerGuardPath());
+      let d = get(adminDocPath(targetUid));
+      return (g != null && g.data.primaryOwnerUid == targetUid)
+        || (d != null && isPrimaryOwnerDoc(d.data));
+    }
+
+    // Verifies that caller is the Primary Owner and that /app_config/owner_guard is valid after the batch
+    function isAuthorizedByPrimaryOwnerAfter(targetAdminUid) {
+      let afterGuard = getAfter(ownerGuardPath());
+      return isCallerPrimaryOwner()
+        && afterGuard != null
+        && afterGuard.data.primaryOwnerUid == request.auth.uid
+        && afterGuard.data.primaryOwnerUid != targetAdminUid
+        && afterGuard.data.activeOwnerUids is list
+        && afterGuard.data.activeOwnerUids.size() >= 1
+        && afterGuard.data.activeOwnerUids.size() <= 5
+        && afterGuard.data.activeOwnerUids[0] == request.auth.uid
+        && isTargetRegisteredOwnerAfter(request.auth.uid);
+    }
+
+    // Validates every element (0..4) in activeOwnerUids against /admins/{uid} state after the batch
+    function isValidOwnerGuardEntry(uids, idx) {
+      return idx >= uids.size()
+        || (uids[idx] is string
+            && uids[idx].size() >= 1
+            && uids[idx].size() <= 128
+            && isTargetRegisteredOwnerAfter(uids[idx]));
+    }
+
+    function isValidOwnerGuardList(uids, primaryUid) {
+      return uids is list
+        && uids.size() >= 1
+        && uids.size() <= 5
+        && uids[0] == primaryUid
+        && isValidOwnerGuardEntry(uids, 0)
+        && isValidOwnerGuardEntry(uids, 1)
+        && isValidOwnerGuardEntry(uids, 2)
+        && isValidOwnerGuardEntry(uids, 3)
+        && isValidOwnerGuardEntry(uids, 4);
+    }
+
+    // Ensures that any owner UID removed from resource.data.activeOwnerUids is no longer an active owner in /admins after the batch
+    function isRemovedOwnerDemotedOrDeleted(oldUids, newUids, idx) {
+      return idx >= oldUids.size()
+        || (oldUids[idx] in newUids)
+        || !isTargetRegisteredOwnerAfter(oldUids[idx]);
+    }
+
+    function areAllRemovedOwnersCleanedUp(oldUids, newUids) {
+      return isRemovedOwnerDemotedOrDeleted(oldUids, newUids, 0)
+        && isRemovedOwnerDemotedOrDeleted(oldUids, newUids, 1)
+        && isRemovedOwnerDemotedOrDeleted(oldUids, newUids, 2)
+        && isRemovedOwnerDemotedOrDeleted(oldUids, newUids, 3)
+        && isRemovedOwnerDemotedOrDeleted(oldUids, newUids, 4);
+    }
+
+    // Enforces 100% synchronization between /admins/{targetUid}, /managed_users/{targetUid}, and /app_config/owner_guard
+    function isRoleSyncedAfter(targetUid) {
+      let afterAdmin = getAfter(adminDocPath(targetUid));
+      let afterManaged = getAfter(managedUserDocPath(targetUid));
+      let afterGuard = getAfter(ownerGuardPath());
+      let hasActiveAdminAfter = (afterAdmin != null && afterAdmin.data.enabled == true);
+
+      return (
+        // Branch A: User has an active administrative role ('owner', 'admin', or 'moderator') after the batch
+        (hasActiveAdminAfter
+          && afterManaged != null
+          && afterManaged.data.role == afterAdmin.data.role
+          && afterManaged.data.email == afterAdmin.data.email
+          && afterManaged.data.isSuspended == false
+          && (
+            (afterAdmin.data.role == 'owner'
+              && afterGuard != null
+              && (targetUid in afterGuard.data.activeOwnerUids)
+              && isPrimaryOwnerDoc(afterAdmin.data) == (afterGuard.data.primaryOwnerUid == targetUid))
+            || (afterAdmin.data.role in ['admin', 'moderator']
+              && !isPrimaryOwnerDoc(afterAdmin.data)
+              && (afterGuard == null || !(targetUid in afterGuard.data.activeOwnerUids)))
+          ))
+        ||
+        // Branch B: User does NOT have an active administrative role after the batch (deleted or enabled == false)
+        (!hasActiveAdminAfter
+          && (afterAdmin == null || !isPrimaryOwnerDoc(afterAdmin.data))
+          && (afterManaged == null || afterManaged.data.role == 'user')
+          && (afterGuard == null || !(targetUid in afterGuard.data.activeOwnerUids)))
+      );
+    }
+
+    // Single cached get() call on /managed_users/{request.auth.uid}
+    function isAuthedNotSuspended(uid) {
+      let m = get(managedUserDocPath(uid));
+      return m == null || m.data.get('isSuspended', false) == false;
+    }
+
+    function isNotSuspended() {
+      return isSignedIn() && isAuthedNotSuspended(request.auth.uid);
+    }
+
+    // =========================================================================
+    // 2. Schema, Video URL & Publication State Machine Helpers
+    // =========================================================================
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isValidOptionalNonNegativeInt(val) {
+      return val == null || (val is int && val >= 0);
+    }
+
+    function isValidHttpsUrl(val) {
+      return val is string
+        && val.size() >= 10
+        && val.size() <= 2048
+        && !val.matches('.*(\\.\\.|\\\\).*')
+        && val.matches('^https://[^\\s]+$');
+    }
+
+    // Hardened Video URL Validation:
+    // - Blocks path traversal ('..'), backslashes ('\\'), and '@' credential injection
+    // - Blocks query-string extension spoofing ('?fake=.mp4') by forbidding '?' and '#' before the extension
+    // - Restricts strictly to Cloudinary '/video/upload/' or Firebase/Google Cloud Storage paths
+    function isValidTrustedVideoUrl(val) {
+      return val is string
+        && val.size() >= 24
+        && val.size() <= 2048
+        && !val.matches('.*(\\.\\.|\\\\|@).*')
+        && (
+          val.matches('^https://([a-zA-Z0-9-]+\\.)?res\\.cloudinary\\.com/[a-zA-Z0-9_-]+/video/upload/[^?#\\s]+\\.(mp4|MP4|m3u8|M3U8|mpd|MPD|webm|WEBM)(\\?[a-zA-Z0-9_=&%-]*)?$')
+          || val.matches('^https://(firebasestorage\\.googleapis\\.com/v0/b/|storage\\.googleapis\\.com/)[^?#\\s]+\\.(mp4|MP4|m3u8|M3U8|mpd|MPD|webm|WEBM)(\\?[a-zA-Z0-9_=&%.-]*)?$')
+        );
+    }
+
+    function isValidCastItem(item) {
+      return item is string && item.size() >= 1 && item.size() <= 80;
+    }
+
+    function isValidCastEntryAt(castList, idx) {
+      return idx >= castList.size() || isValidCastItem(castList[idx]);
+    }
+
+    function isValidNonNullCastList(castList) {
+      return castList is list
+        && castList.size() <= 10
+        && isValidCastEntryAt(castList, 0)
+        && isValidCastEntryAt(castList, 1)
+        && isValidCastEntryAt(castList, 2)
+        && isValidCastEntryAt(castList, 3)
+        && isValidCastEntryAt(castList, 4)
+        && isValidCastEntryAt(castList, 5)
+        && isValidCastEntryAt(castList, 6)
+        && isValidCastEntryAt(castList, 7)
+        && isValidCastEntryAt(castList, 8)
+        && isValidCastEntryAt(castList, 9);
+    }
+
+    function isValidCastList(data) {
+      return data.get('cast', null) == null || isValidNonNullCastList(data.cast);
+    }
+
+    function seriesRightsPath(seriesId) {
+      return /databases/$(database)/documents/series_rights/$(seriesId);
+    }
+
+    function isValidLicenseType(val) {
+      return val in [
+        'original',
+        'exclusive_license',
+        'non_exclusive_license',
+        'creative_commons',
+        'public_domain'
+      ];
+    }
+
+    function isValidSha256Hex(val) {
+      return val == null || (val is string && val.size() == 64 && val.matches('^[a-fA-F0-9]{64}$'));
+    }
+
+    // Enforces strict parity between /series/{seriesId} and /series_rights/{seriesId}:
+    // - Verifies /series_rights/{seriesId} exists and matches rightsHolder & licenseType
+    // - When publicationStatus == 'published', requires rightsExpireAtEpochMs to match
+    //   rightsDoc.licenseExpiresAtEpochMs (or 9999999999999 when perpetual/null) and be > request.time.toMillis()
+    function isSeriesRightsReadyForPublish(data, seriesId) {
+      let rightsDoc = get(seriesRightsPath(seriesId));
+      return isValidString(data.get('rightsHolder', ''), 1, 160)
+        && isValidLicenseType(data.get('licenseType', ''))
+        && rightsDoc != null
+        && rightsDoc.data.rightsHolder == data.rightsHolder
+        && rightsDoc.data.licenseType == data.licenseType
+        && (
+          data.publicationStatus != 'published'
+          || (
+            data.rightsExpireAtEpochMs is int
+            && data.rightsExpireAtEpochMs > request.time.toMillis()
+            && data.rightsExpireAtEpochMs
+                == rightsDoc.data.get('licenseExpiresAtEpochMs', 9999999999999)
+          )
+        );
+    }
+
+    function isPublishedSeries(seriesData) {
+      return seriesData.get('publicCatalogEligible', false) == true
+        && seriesData.get('isPublished', false) == true
+        && seriesData.get('publicationStatus', 'draft') == 'published'
+        && seriesData.get('publishedEpisodesCount', 0) >= 1
+        && seriesData.get('publishedToAudienceEpisodesCount', -1) == seriesData.get('publishedEpisodesCount', 0)
+        && seriesData.get('rightsExpireAtEpochMs', 0) > request.time.toMillis();
+    }
+
+    // List-query compatible predicate for /series/{seriesId}:
+    // Relies on the server-verified atomic publicCatalogEligible seal (which can ONLY be set to true
+    // when publishedEpisodesCount >= 1 && publishedToAudienceEpisodesCount == publishedEpisodesCount)
+    // and enforces server-time rights expiration (rightsExpireAtEpochMs > request.time.toMillis()).
+    function isPublishedSeriesListable(seriesData) {
+      return seriesData.get('publicCatalogEligible', false) == true
+        && seriesData.get('isPublished', false) == true
+        && seriesData.get('publicationStatus', 'draft') == 'published'
+        && seriesData.get('rightsExpireAtEpochMs', 0) > request.time.toMillis();
+    }
+
+    function isPublishedEpisode(episodeData) {
+      return episodeData.get('isPublished', false) == true
+        && episodeData.get('seriesIsPublished', false) == true;
+    }
+
+    function isSeriesPublishedInDb(seriesId) {
+      let s = get(seriesDocPath(seriesId));
+      return s != null && isPublishedSeries(s.data);
+    }
+
+    function isSeriesAndEpisodePublishedInDb(seriesId, episodeId) {
+      let s = get(seriesDocPath(seriesId));
+      let ep = get(episodeDocPath(seriesId, episodeId));
+      return s != null
+        && isPublishedSeries(s.data)
+        && ep != null
+        && isPublishedEpisode(ep.data);
+    }
+
+    // Phase 2L-2E-2: Validates catalog episode lock metadata for watch_history writes:
+    // - Free episode: isLockedByDefault == false && unlockCostCoins == 0
+    // - Locked episode: isLockedByDefault == true && unlockCostCoins is int in 1..10000
+    function isValidWatchHistoryCatalogEpisodeLockMetadata(epData) {
+      let isLocked = epData.get('isLockedByDefault', null);
+      let cost = epData.get('unlockCostCoins', null);
+      return isLocked is bool
+        && cost is int
+        && (
+          (isLocked == false && cost == 0)
+          || (isLocked == true && cost >= 1 && cost <= 10000)
+        );
+    }
+
+    // Phase 2L-2E-2: Verifies that the referenced series and episode exist, are currently published,
+    // match seriesId/episodeId/episodeNumber/durationMs (catalogDurationSeconds * 1000), and carry valid lock metadata.
+    // Note: Firestore Rules cannot compute the SHA-256 canonical unlock receipt ID; deterministic receipt & ledger
+    // authorization for locked episodes is enforced by the trusted Cloud Function (claimMissionReward).
+    function isValidWatchHistoryCatalogEpisode(data, episodeId) {
+      let s = get(seriesDocPath(data.seriesId));
+      let ep = get(episodeDocPath(data.seriesId, episodeId));
+      let epNum = ep != null ? ep.data.get('episodeNumber', null) : null;
+      let durSec = ep != null ? ep.data.get('durationSeconds', null) : null;
+      return s != null
+        && isPublishedSeries(s.data)
+        && s.data.get('seriesId', data.seriesId) == data.seriesId
+        && ep != null
+        && isPublishedEpisode(ep.data)
+        && ep.data.get('seriesId', null) == data.seriesId
+        && ep.data.get('episodeId', ep.data.get('id', null)) == episodeId
+        && epNum is int
+        && epNum >= 1
+        && epNum <= 50000
+        && data.episodeNumber == epNum
+        && durSec is int
+        && durSec >= 1
+        && durSec <= 14400
+        && data.durationMs == durSec * 1000
+        && isValidWatchHistoryCatalogEpisodeLockMetadata(ep.data);
+    }
+
+    function isValidWatchHistoryWrite(userId, episodeId, data) {
+      return data.keys().hasAll([
+          'userId', 'seriesId', 'episodeId', 'episodeNumber', 'positionMs', 'durationMs', 'updatedAtEpochMs'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'seriesId', 'episodeId', 'episodeNumber', 'positionMs', 'durationMs', 'updatedAtEpochMs'
+        ])
+        && data.userId == userId
+        && isValidString(data.seriesId, 1, 120)
+        && data.episodeId == episodeId
+        && data.episodeNumber is int
+        && data.episodeNumber >= 1
+        && data.episodeNumber <= 50000
+        && data.positionMs is int
+        && data.positionMs >= 0
+        && data.durationMs is int
+        && data.durationMs > 0
+        && data.durationMs <= 86400000
+        && data.positionMs <= data.durationMs
+        && data.updatedAtEpochMs is int
+        && data.updatedAtEpochMs > 0
+        && isValidWatchHistoryCatalogEpisode(data, episodeId);
+    }
+
+    // Verifies both existence delta (-1, 0, +1) and isPublished delta (-1, 0, +1) of an episode in one pass while in 'draft'
+    function isEpisodeCounterDeltaMatch(seriesId, episodeId, oldData, newData) {
+      let beforeEp = get(episodeDocPath(seriesId, episodeId));
+      let afterEp = getAfter(episodeDocPath(seriesId, episodeId));
+      return episodeId is string
+        && (newData.totalEpisodesCount - oldData.get('totalEpisodesCount', 0))
+            == ((afterEp != null ? 1 : 0) - (beforeEp != null ? 1 : 0))
+        && (newData.publishedEpisodesCount - oldData.get('publishedEpisodesCount', 0))
+            == ((afterEp != null && afterEp.data.isPublished == true ? 1 : 0)
+                - (beforeEp != null && beforeEp.data.isPublished == true ? 1 : 0));
+    }
+
+    // Verifies that the exact episode lastMutatedEpisodeId flipped seriesIsPublished (!expectedAfterVal -> expectedAfterVal)
+    // while already approved (isPublished == true before and after)
+    function isAudienceEpisodeStepValid(seriesId, episodeId, expectedAfterVal) {
+      let beforeEp = get(episodeDocPath(seriesId, episodeId));
+      let afterEp = getAfter(episodeDocPath(seriesId, episodeId));
+      return episodeId is string
+        && beforeEp != null
+        && afterEp != null
+        && beforeEp.data.isPublished == true
+        && afterEp.data.isPublished == true
+        && beforeEp.data.seriesIsPublished == !expectedAfterVal
+        && afterEp.data.seriesIsPublished == expectedAfterVal;
+    }
+
+    // Enforces atomic step-by-step publication and rollback transitions bound to publishedToAudienceEpisodesCount
+    // Uses a single inlined call to isAudienceEpisodeStepValid to minimize AST size
+    function isValidPublicationStep(seriesId, oldStatus, newStatus, audDelta, newData) {
+      return (
+        (audDelta in [1, -1]
+          && isAudienceEpisodeStepValid(seriesId, newData.get('lastMutatedEpisodeId', ''), audDelta == 1)
+          && (
+            (audDelta == 1
+              && oldStatus in ['draft', 'publishing']
+              && (newStatus == 'publishing'
+                  || (newStatus == 'published'
+                      && newData.publishedToAudienceEpisodesCount == newData.publishedEpisodesCount)))
+            || (audDelta == -1
+              && oldStatus in ['publishing', 'published', 'unpublishing']
+              && (newStatus == 'unpublishing'
+                  || (oldStatus == 'unpublishing'
+                      && newStatus == 'draft'
+                      && newData.publishedToAudienceEpisodesCount == 0)))
+          ))
+        || (audDelta == 0
+          && (
+            (oldStatus == 'publishing'
+              && newStatus == 'published'
+              && newData.publishedToAudienceEpisodesCount == newData.publishedEpisodesCount)
+            || (oldStatus in ['publishing', 'published'] && newStatus == 'unpublishing')
+            || (oldStatus == 'unpublishing'
+              && newStatus == 'draft'
+              && newData.publishedToAudienceEpisodesCount == 0)
+          ))
+      );
+    }
+
+    // Verified on episode CREATE: only allowed when parent series is in 'draft' and increments counters atomically
+    function isParentSeriesSyncedWithEpisodeCreate(seriesId, episodeId, pubDelta) {
+      let beforeSeries = get(seriesDocPath(seriesId));
+      let afterSeries = getAfter(seriesDocPath(seriesId));
+      return beforeSeries != null
+        && afterSeries != null
+        && afterSeries.data.publicationStatus == 'draft'
+        && afterSeries.data.get('lastMutatedEpisodeId', '') == episodeId
+        && afterSeries.data.totalEpisodesCount == beforeSeries.data.get('totalEpisodesCount', 0) + 1
+        && afterSeries.data.publishedEpisodesCount == beforeSeries.data.get('publishedEpisodesCount', 0) + pubDelta;
+    }
+
+    // Verified on episode UPDATE:
+    // - In 'draft': allows editing episode content/pricing/isPublished while syncing publishedEpisodesCount
+    // - During 'publishing'/'published'/'unpublishing': locks all content/pricing/video/isPublished fields and only allows single-episode seriesIsPublished step
+    function isParentSeriesSyncedWithEpisodeUpdate(seriesId, episodeId, oldEpData, newEpData) {
+      let beforeSeries = get(seriesDocPath(seriesId));
+      let afterSeries = getAfter(seriesDocPath(seriesId));
+
+      return beforeSeries != null
+        && afterSeries != null
+        && (
+          (beforeSeries.data.get('publicationStatus', 'draft') == 'draft'
+            && afterSeries.data.publicationStatus == 'draft')
+          ? (oldEpData.get('seriesIsPublished', false) == false
+              && newEpData.seriesIsPublished == false
+              && afterSeries.data.totalEpisodesCount == beforeSeries.data.get('totalEpisodesCount', 0)
+              && (newEpData.isPublished ? 1 : 0) - (oldEpData.isPublished ? 1 : 0)
+                  == afterSeries.data.publishedEpisodesCount - beforeSeries.data.get('publishedEpisodesCount', 0)
+              && (newEpData.isPublished == oldEpData.isPublished || afterSeries.data.get('lastMutatedEpisodeId', '') == episodeId))
+          : (oldEpData.isPublished == true
+              && newEpData.isPublished == true
+              && newEpData.seriesIsPublished != oldEpData.get('seriesIsPublished', false)
+              && afterSeries.data.get('lastMutatedEpisodeId', '') == episodeId
+              && newEpData.diff(oldEpData).affectedKeys().hasOnly(['seriesIsPublished', 'updatedAtEpochMs', 'updatedByUid'])
+              && afterSeries.data.publishedToAudienceEpisodesCount - beforeSeries.data.get('publishedToAudienceEpisodesCount', beforeSeries.data.get('publishedEpisodesCount', 0))
+                  == (newEpData.seriesIsPublished ? 1 : -1))
+        );
+    }
+
+    // Verified on episode DELETE: only allowed when parent series is in 'draft' and decrements counters atomically
+    function isParentSeriesSyncedWithEpisodeDelete(seriesId, episodeId, wasPub) {
+      let beforeSeries = get(seriesDocPath(seriesId));
+      let afterSeries = getAfter(seriesDocPath(seriesId));
+      return beforeSeries != null
+        && afterSeries != null
+        && afterSeries.data.publicationStatus == 'draft'
+        && afterSeries.data.get('lastMutatedEpisodeId', '') == episodeId
+        && afterSeries.data.totalEpisodesCount == beforeSeries.data.get('totalEpisodesCount', 0) - 1
+        && afterSeries.data.publishedEpisodesCount == beforeSeries.data.get('publishedEpisodesCount', 0) - wasPub;
+    }
+
+    function isValidSeriesAllowedKeys(keyList) {
+      return keyList.hasOnly([
+        'seriesId', 'title', 'tagline', 'description', 'category', 'secondaryCategory',
+        'coverKey', 'coverImageUrl', 'rating', 'releaseYear', 'cast', 'director',
+        'ageRating', 'viewsCount', 'viewsCountLabel', 'isFeatured', 'isExclusive',
+        'rightsHolder', 'licenseType',
+        'isPublished', 'publicationStatus', 'publicCatalogEligible', 'rightsExpireAtEpochMs',
+        'publishedEpisodesCount', 'totalEpisodesCount', 'publishedToAudienceEpisodesCount',
+        'lastMutatedEpisodeId', 'lastPublishedBatchIndex', 'totalPublishBatches',
+        'updatedAtEpochMs', 'updatedByUid'
+      ]);
+    }
+
+    function isValidSeriesStatusAndCounters(data, seriesId) {
+      return data.isPublished is bool
+        && data.publicationStatus in ['draft', 'publishing', 'published', 'unpublishing']
+        && data.totalEpisodesCount is int && data.totalEpisodesCount >= 0 && data.totalEpisodesCount <= 5000
+        && data.publishedEpisodesCount is int && data.publishedEpisodesCount >= 0 && data.publishedEpisodesCount <= data.totalEpisodesCount
+        && data.publishedToAudienceEpisodesCount is int
+        && data.publishedToAudienceEpisodesCount >= 0
+        && data.publishedToAudienceEpisodesCount <= data.publishedEpisodesCount
+        && data.isPublished == (data.publicationStatus == 'published')
+        && data.get('publicCatalogEligible', false) == (data.publicationStatus == 'published')
+        && (
+          data.publicationStatus == 'draft'
+          ? (data.publishedToAudienceEpisodesCount == 0
+              && data.get('rightsExpireAtEpochMs', 0) == 0)
+          : (data.publicationStatus == 'unpublishing'
+              ? data.get('rightsExpireAtEpochMs', 0) == 0
+              : (data.publishedEpisodesCount >= 1
+                  && (data.publicationStatus == 'publishing'
+                      ? (data.publishedToAudienceEpisodesCount >= 1
+                          && data.get('rightsExpireAtEpochMs', 0) == 0)
+                      : data.publishedToAudienceEpisodesCount == data.publishedEpisodesCount)
+                  && isSeriesRightsReadyForPublish(data, seriesId)))
+        )
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0;
+    }
+
+    function isValidSeriesCoreFields(data, seriesId) {
+      return data.seriesId == seriesId
+        && isValidString(data.title, 1, 120)
+        && isValidString(data.description, 1, 2500)
+        && data.category in ['drama', 'action', 'romance', 'comedy', 'thriller']
+        && data.isFeatured is bool
+        && data.isExclusive is bool;
+    }
+
+    function isValidSeriesDescriptiveMetadata(data) {
+      return isValidOptionalString(data.get('tagline', null), 200)
+        && (data.get('secondaryCategory', null) == null || data.secondaryCategory in ['drama', 'action', 'romance', 'comedy', 'thriller'])
+        && isValidOptionalString(data.get('coverKey', null), 120)
+        && (data.get('coverImageUrl', null) == null || data.coverImageUrl == '' || isValidHttpsUrl(data.coverImageUrl))
+        && (data.get('rating', null) == null || ((data.rating is int || data.rating is float) && data.rating >= 0.0 && data.rating <= 5.0))
+        && (data.get('releaseYear', null) == null || (data.releaseYear is int && data.releaseYear >= 1950 && data.releaseYear <= 2100))
+        && isValidOptionalString(data.get('director', null), 120)
+        && isValidOptionalString(data.get('ageRating', null), 20)
+        && isValidOptionalNonNegativeInt(data.get('viewsCount', null))
+        && isValidOptionalString(data.get('viewsCountLabel', null), 60)
+        && isValidOptionalString(data.get('rightsHolder', null), 160)
+        && (data.get('licenseType', null) == null || isValidLicenseType(data.licenseType));
+    }
+
+    function isValidSeriesCreate(data, seriesId) {
+      return isValidSeriesAllowedKeys(data.keys())
+        && isValidSeriesCoreFields(data, seriesId)
+        && isValidSeriesStatusAndCounters(data, seriesId)
+        && isValidSeriesDescriptiveMetadata(data)
+        && isValidCastList(data);
+    }
+
+    // Separated into 3 mutually-exclusive ternary update branches to guarantee < 350 expressions per evaluation
+    function isValidSeriesUpdateAndTransition(seriesId, oldData, newData) {
+      return isValidSeriesStatusAndCounters(newData, seriesId)
+        ? (
+          (oldData.get('publicationStatus', 'draft') != newData.publicationStatus
+            || newData.publicationStatus in ['publishing', 'unpublishing'])
+          ? (
+            // Branch 2: Publication / Unpublication State Machine Step (locks descriptive metadata & cast)
+            // Final seal ('published' / publicCatalogEligible == true) strictly requires Primary Owner
+            (newData.publicationStatus != 'published' || isCallerPrimaryOwner())
+            && newData.totalEpisodesCount == oldData.get('totalEpisodesCount', 0)
+            && newData.publishedEpisodesCount == oldData.get('publishedEpisodesCount', 0)
+            && newData.diff(oldData).affectedKeys().hasOnly([
+              'isPublished', 'publicationStatus', 'publicCatalogEligible', 'rightsExpireAtEpochMs',
+              'publishedToAudienceEpisodesCount',
+              'lastMutatedEpisodeId', 'lastPublishedBatchIndex', 'totalPublishBatches',
+              'updatedAtEpochMs', 'updatedByUid'
+            ])
+            && isValidPublicationStep(
+              seriesId,
+              oldData.get('publicationStatus', 'draft'),
+              newData.publicationStatus,
+              newData.publishedToAudienceEpisodesCount - oldData.get('publishedToAudienceEpisodesCount', oldData.get('publishedEpisodesCount', 0)),
+              newData
+            )
+          )
+          : (
+            (oldData.get('publicationStatus', 'draft') == 'draft'
+              && newData.publicationStatus == 'draft'
+              && (newData.totalEpisodesCount != oldData.get('totalEpisodesCount', 0)
+                  || newData.publishedEpisodesCount != oldData.get('publishedEpisodesCount', 0)))
+            ? (
+              // Branch 1: Single-Episode Counter Mutation in 'draft' (locks descriptive metadata & cast)
+              newData.diff(oldData).affectedKeys().hasOnly([
+                'totalEpisodesCount', 'publishedEpisodesCount', 'publishedToAudienceEpisodesCount',
+                'lastMutatedEpisodeId', 'updatedAtEpochMs', 'updatedByUid'
+              ])
+              && isEpisodeCounterDeltaMatch(seriesId, newData.get('lastMutatedEpisodeId', ''), oldData, newData)
+            )
+            : (
+              // Branch 3: Descriptive Metadata Edit in 'draft' or 'published' (all counters & publication seals locked)
+              oldData.get('publicationStatus', 'draft') == newData.publicationStatus
+              && newData.publicationStatus in ['draft', 'published']
+              && newData.totalEpisodesCount == oldData.get('totalEpisodesCount', 0)
+              && newData.publishedEpisodesCount == oldData.get('publishedEpisodesCount', 0)
+              && newData.publishedToAudienceEpisodesCount == oldData.get('publishedToAudienceEpisodesCount', newData.publicationStatus == 'draft' ? 0 : -1)
+              && newData.get('publicCatalogEligible', false) == oldData.get('publicCatalogEligible', false)
+              && newData.get('rightsExpireAtEpochMs', 0) == oldData.get('rightsExpireAtEpochMs', 0)
+              && isValidSeriesAllowedKeys(newData.keys())
+              && isValidSeriesCoreFields(newData, seriesId)
+              && isValidOptionalNonNegativeInt(newData.get('viewsCount', null))
+              && (newData.get('coverImageUrl', null) == null || newData.coverImageUrl == '' || isValidHttpsUrl(newData.coverImageUrl))
+              && (newData.get('licenseType', null) == null || isValidLicenseType(newData.licenseType))
+              && isValidCastList(newData)
+            )
+          )
+        )
+        : false;
+    }
+
+    function isValidSeriesRightsSchema(data, seriesId) {
+      return data.keys().hasAll([
+          'seriesId', 'rightsHolder', 'licenseType', 'contractReferenceNumber',
+          'contractSummaryAndTerms', 'authorizedRegions', 'licenseValidFromEpochMs',
+          'verifiedByUid', 'updatedAtEpochMs'
+        ])
+        && data.keys().hasOnly([
+          'seriesId', 'rightsHolder', 'licenseType', 'contractReferenceNumber',
+          'contractSummaryAndTerms', 'contractDocumentSha256', 'licensorContactEmail',
+          'authorizedRegions', 'licenseValidFromEpochMs', 'licenseExpiresAtEpochMs',
+          'internalNotes', 'verifiedByUid', 'updatedAtEpochMs'
+        ])
+        && data.seriesId == seriesId
+        && isValidString(data.rightsHolder, 1, 160)
+        && isValidLicenseType(data.licenseType)
+        && isValidString(data.contractReferenceNumber, 1, 120)
+        && isValidString(data.contractSummaryAndTerms, 10, 5000)
+        && isValidSha256Hex(data.get('contractDocumentSha256', null))
+        && (data.get('licensorContactEmail', null) == null || isValidString(data.licensorContactEmail, 3, 254))
+        && isValidString(data.authorizedRegions, 1, 120)
+        && data.licenseValidFromEpochMs is int && data.licenseValidFromEpochMs >= 0
+        && (data.get('licenseExpiresAtEpochMs', null) == null || (data.licenseExpiresAtEpochMs is int && data.licenseExpiresAtEpochMs > data.licenseValidFromEpochMs))
+        && isValidOptionalString(data.get('internalNotes', null), 1000)
+        && data.verifiedByUid == request.auth.uid
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0;
+    }
+
+    function isValidEpisodeSchema(data, seriesId, episodeId) {
+      return data.keys().hasAll([
+          'episodeId', 'seriesId', 'episodeNumber', 'title', 'synopsis',
+          'durationLabel', 'durationSeconds', 'videoUrl', 'isPublished',
+          'seriesIsPublished', 'isLockedByDefault', 'unlockCostCoins', 'updatedAtEpochMs'
+        ])
+        && data.keys().hasOnly([
+          'episodeId', 'seriesId', 'episodeNumber', 'title', 'synopsis',
+          'durationLabel', 'durationSeconds', 'videoUrl', 'isPublished',
+          'seriesIsPublished', 'isLockedByDefault', 'unlockCostCoins',
+          'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.episodeId == episodeId
+        && data.seriesId == seriesId
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 5000
+        && isValidString(data.title, 1, 150)
+        && isValidString(data.synopsis, 0, 2500)
+        && isValidString(data.durationLabel, 1, 20)
+        && data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 14400
+        && data.isPublished is bool
+        && ((data.isPublished == false && data.videoUrl == '') || isValidTrustedVideoUrl(data.videoUrl))
+        && data.seriesIsPublished is bool
+        && data.isLockedByDefault is bool
+        && data.unlockCostCoins is int && data.unlockCostCoins >= 0 && data.unlockCostCoins <= 10000
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0
+        && isValidOptionalString(data.get('updatedByUid', null), 128);
+    }
+
+    // =========================================================================
+    // 2B. Content Partners, Contracts, Settlements & Adjustments Helpers
+    // =========================================================================
+    function contentPartnerPath(partnerId) {
+      return /databases/$(database)/documents/content_partners/$(partnerId);
+    }
+
+    function partnerContractPath(contractId) {
+      return /databases/$(database)/documents/partner_contracts/$(contractId);
+    }
+
+    function monthlySettlementPath(settlementId) {
+      return /databases/$(database)/documents/monthly_settlements/$(settlementId);
+    }
+
+    function isValidContentPartnerSchema(data, partnerId) {
+      return data.keys().hasAll([
+          'partnerId', 'partnerName', 'legalEntityName', 'contactEmail',
+          'payoutMethod', 'payoutCurrency', 'status',
+          'payableBalanceCents', 'lifetimeEarnedCents', 'lifetimePaidCents',
+          'createdAtEpochMs', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.keys().hasOnly([
+          'partnerId', 'partnerName', 'legalEntityName', 'contactEmail',
+          'contactPhone', 'countryCode', 'taxId',
+          'payoutMethod', 'payoutCurrency', 'payoutBeneficiaryName', 'payoutAccountRef',
+          'status', 'payableBalanceCents', 'lifetimeEarnedCents', 'lifetimePaidCents',
+          'notes', 'createdAtEpochMs', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.partnerId == partnerId
+        && isValidString(data.partnerName, 1, 160)
+        && isValidString(data.legalEntityName, 1, 200)
+        && isValidString(data.contactEmail, 3, 254)
+        && isValidOptionalString(data.get('contactPhone', null), 40)
+        && isValidOptionalString(data.get('countryCode', null), 10)
+        && isValidOptionalString(data.get('taxId', null), 80)
+        && data.payoutMethod in ['bank_transfer', 'wise', 'payoneer', 'paypal', 'manual_wire']
+        && data.payoutCurrency == 'USD'
+        && isValidOptionalString(data.get('payoutBeneficiaryName', null), 160)
+        && isValidOptionalString(data.get('payoutAccountRef', null), 200)
+        && data.status in ['active', 'suspended', 'archived']
+        && data.payableBalanceCents is int && data.payableBalanceCents >= 0
+        && data.lifetimeEarnedCents is int && data.lifetimeEarnedCents >= 0
+        && data.lifetimePaidCents is int && data.lifetimePaidCents >= 0
+        && data.payableBalanceCents == data.lifetimeEarnedCents - data.lifetimePaidCents
+        && isValidOptionalString(data.get('notes', null), 1000)
+        && data.createdAtEpochMs is int && data.createdAtEpochMs >= 0
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= data.createdAtEpochMs
+        && data.updatedByUid == request.auth.uid;
+    }
+
+    function isValidPartnerContractSchema(data, contractId) {
+      let partnerDoc = get(contentPartnerPath(data.get('partnerId', '')));
+      let rightsDoc = get(seriesRightsPath(data.get('seriesId', '')));
+      return data.keys().hasAll([
+          'contractId', 'partnerId', 'seriesId', 'licenseType',
+          'ipOwnershipRetainedByPartner', 'upfrontAdvanceCents',
+          'partnerRevenueShareBps', 'platformRevenueShareBps',
+          'contractValidFromEpochMs', 'status',
+          'createdAtEpochMs', 'updatedAtEpochMs', 'verifiedByUid'
+        ])
+        && data.keys().hasOnly([
+          'contractId', 'partnerId', 'seriesId', 'contractReferenceNumber',
+          'licenseType', 'ipOwnershipRetainedByPartner', 'upfrontAdvanceCents',
+          'partnerRevenueShareBps', 'platformRevenueShareBps',
+          'contractValidFromEpochMs', 'contractExpiresAtEpochMs',
+          'contractDocumentSha256', 'authorizedRegions', 'status', 'notes',
+          'createdAtEpochMs', 'updatedAtEpochMs', 'verifiedByUid'
+        ])
+        && data.contractId == contractId
+        && isValidString(data.partnerId, 1, 120)
+        && partnerDoc != null
+        && partnerDoc.data.status == 'active'
+        && isValidString(data.seriesId, 1, 120)
+        && exists(seriesDocPath(data.seriesId))
+        && rightsDoc != null
+        && isValidOptionalString(data.get('contractReferenceNumber', null), 120)
+        && isValidLicenseType(data.licenseType)
+        && data.licenseType == rightsDoc.data.licenseType
+        && data.ipOwnershipRetainedByPartner is bool
+        && data.upfrontAdvanceCents is int && data.upfrontAdvanceCents >= 0
+        && data.partnerRevenueShareBps is int && data.partnerRevenueShareBps >= 0 && data.partnerRevenueShareBps <= 10000
+        && data.platformRevenueShareBps is int && data.platformRevenueShareBps >= 0 && data.platformRevenueShareBps <= 10000
+        && data.partnerRevenueShareBps + data.platformRevenueShareBps == 10000
+        && data.contractValidFromEpochMs is int && data.contractValidFromEpochMs >= 0
+        && data.contractValidFromEpochMs >= rightsDoc.data.licenseValidFromEpochMs
+        && (data.get('contractExpiresAtEpochMs', null) == null || (data.contractExpiresAtEpochMs is int && data.contractExpiresAtEpochMs > data.contractValidFromEpochMs))
+        && data.get('contractExpiresAtEpochMs', 9999999999999) == rightsDoc.data.get('licenseExpiresAtEpochMs', 9999999999999)
+        && isValidSha256Hex(data.get('contractDocumentSha256', null))
+        && (data.get('contractDocumentSha256', null) == null || rightsDoc.data.get('contractDocumentSha256', null) == null || data.contractDocumentSha256 == rightsDoc.data.contractDocumentSha256)
+        && isValidOptionalString(data.get('authorizedRegions', null), 120)
+        && (data.get('authorizedRegions', null) == null || data.authorizedRegions == rightsDoc.data.authorizedRegions)
+        && data.status in ['draft', 'active', 'expired', 'terminated']
+        && isValidOptionalString(data.get('notes', null), 1000)
+        && data.createdAtEpochMs is int && data.createdAtEpochMs >= 0
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= data.createdAtEpochMs
+        && data.verifiedByUid == request.auth.uid;
+    }
+
+    function isValidMonthlySettlementSchema(data, settlementId) {
+      let contractDoc = get(partnerContractPath(data.get('contractId', '')));
+      return data.keys().hasAll([
+          'settlementId', 'monthKey', 'seriesId', 'partnerId', 'contractId',
+          'vipActivePoolAttributedCents', 'vipDormantPoolAttributedCents',
+          'purchasedCoinsAttributedCents', 'adRevenueAttributedCents',
+          'grossSeriesRevenueCents', 'platformDirectCostsCents', 'netDistributableRevenueCents',
+          'partnerRevenueShareBps', 'platformRevenueShareBps',
+          'partnerGrossShareCents', 'adjustmentsNetCents',
+          'partnerFinalShareCents', 'platformFinalShareCents',
+          'partnerAggregatedPayableCents', 'payoutThresholdCents', 'payoutEligibility',
+          'status', 'createdAtEpochMs', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.keys().hasOnly([
+          'settlementId', 'monthKey', 'seriesId', 'partnerId', 'contractId',
+          'vipActivePoolAttributedCents', 'vipDormantPoolAttributedCents',
+          'purchasedCoinsAttributedCents', 'adRevenueAttributedCents',
+          'grossSeriesRevenueCents', 'platformDirectCostsCents', 'netDistributableRevenueCents',
+          'partnerRevenueShareBps', 'platformRevenueShareBps',
+          'partnerGrossShareCents', 'adjustmentsNetCents',
+          'partnerFinalShareCents', 'platformFinalShareCents',
+          'partnerOpeningCarryForwardCents', 'partnerAggregatedPayableCents',
+          'payoutThresholdCents', 'payoutEligibility', 'status',
+          'payoutReference', 'paidAtEpochMs', 'calculationSnapshotHash', 'notes',
+          'createdAtEpochMs', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.settlementId == settlementId
+        && data.monthKey is string && data.monthKey.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])$')
+        && data.settlementId == data.monthKey + '_' + data.seriesId
+        && isValidString(data.seriesId, 1, 120)
+        && isValidString(data.partnerId, 1, 120)
+        && isValidString(data.contractId, 1, 120)
+        && contractDoc != null
+        && contractDoc.data.status == 'active'
+        && contractDoc.data.partnerId == data.partnerId
+        && contractDoc.data.seriesId == data.seriesId
+        && contractDoc.data.partnerRevenueShareBps == data.partnerRevenueShareBps
+        && contractDoc.data.platformRevenueShareBps == data.platformRevenueShareBps
+        && data.vipActivePoolAttributedCents is int && data.vipActivePoolAttributedCents >= 0
+        && data.vipDormantPoolAttributedCents is int && data.vipDormantPoolAttributedCents >= 0
+        && data.purchasedCoinsAttributedCents is int && data.purchasedCoinsAttributedCents >= 0
+        && data.adRevenueAttributedCents is int && data.adRevenueAttributedCents >= 0
+        && data.grossSeriesRevenueCents is int
+        && data.grossSeriesRevenueCents == data.vipActivePoolAttributedCents + data.vipDormantPoolAttributedCents + data.purchasedCoinsAttributedCents + data.adRevenueAttributedCents
+        && data.platformDirectCostsCents is int && data.platformDirectCostsCents >= 0 && data.platformDirectCostsCents <= data.grossSeriesRevenueCents
+        && data.netDistributableRevenueCents is int
+        && data.netDistributableRevenueCents == data.grossSeriesRevenueCents - data.platformDirectCostsCents
+        && data.partnerRevenueShareBps is int && data.partnerRevenueShareBps >= 0 && data.partnerRevenueShareBps <= 10000
+        && data.platformRevenueShareBps is int && data.platformRevenueShareBps >= 0 && data.platformRevenueShareBps <= 10000
+        && data.partnerRevenueShareBps + data.platformRevenueShareBps == 10000
+        && data.partnerGrossShareCents is int
+        && data.partnerGrossShareCents == (data.netDistributableRevenueCents * data.partnerRevenueShareBps) / 10000
+        && data.adjustmentsNetCents is int
+        && data.partnerFinalShareCents is int && data.partnerFinalShareCents >= 0
+        && data.partnerFinalShareCents == data.partnerGrossShareCents + data.adjustmentsNetCents
+        && data.platformFinalShareCents is int && data.platformFinalShareCents >= 0
+        && data.platformFinalShareCents == data.netDistributableRevenueCents - data.partnerGrossShareCents
+        && data.get('partnerOpeningCarryForwardCents', 0) is int && data.get('partnerOpeningCarryForwardCents', 0) >= 0
+        && data.partnerAggregatedPayableCents is int
+        && data.partnerAggregatedPayableCents == data.get('partnerOpeningCarryForwardCents', 0) + data.partnerFinalShareCents
+        && data.payoutThresholdCents == 5000
+        && data.payoutEligibility in ['READY_FOR_PAYOUT', 'CARRIED_FORWARD_BELOW_THRESHOLD']
+        && (data.partnerAggregatedPayableCents >= 5000
+            ? data.payoutEligibility == 'READY_FOR_PAYOUT'
+            : data.payoutEligibility == 'CARRIED_FORWARD_BELOW_THRESHOLD')
+        && data.status in ['DRAFT', 'APPROVED', 'CARRIED_FORWARD', 'PAID']
+        && (data.status != 'PAID'
+            || (data.payoutEligibility == 'READY_FOR_PAYOUT'
+                && isValidString(data.get('payoutReference', ''), 1, 160)
+                && data.get('paidAtEpochMs', 0) is int
+                && data.get('paidAtEpochMs', 0) > 0))
+        && isValidOptionalString(data.get('payoutReference', null), 160)
+        && isValidOptionalNonNegativeInt(data.get('paidAtEpochMs', null))
+        && isValidSha256Hex(data.get('calculationSnapshotHash', null))
+        && isValidOptionalString(data.get('notes', null), 1000)
+        && data.createdAtEpochMs is int && data.createdAtEpochMs >= 0
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= data.createdAtEpochMs
+        && data.updatedByUid == request.auth.uid;
+    }
+
+    function isValidSettlementAdjustmentSchema(data, adjustmentId) {
+      let targetSettlement = get(monthlySettlementPath(data.get('settlementId', '')));
+      return data.keys().hasAll([
+          'adjustmentId', 'settlementId', 'partnerId', 'seriesId', 'monthKey',
+          'adjustmentType', 'amountCents', 'reason', 'createdAtEpochMs', 'createdByUid'
+        ])
+        && data.keys().hasOnly([
+          'adjustmentId', 'settlementId', 'partnerId', 'seriesId', 'monthKey',
+          'adjustmentType', 'amountCents', 'reason', 'referenceDocumentHash',
+          'createdAtEpochMs', 'createdByUid'
+        ])
+        && data.adjustmentId == adjustmentId
+        && isValidString(data.settlementId, 1, 160)
+        && targetSettlement != null
+        && targetSettlement.data.status != 'PAID'
+        && isValidString(data.partnerId, 1, 120)
+        && data.partnerId == targetSettlement.data.partnerId
+        && isValidString(data.seriesId, 1, 120)
+        && data.seriesId == targetSettlement.data.seriesId
+        && data.monthKey is string && data.monthKey.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])$')
+        && data.monthKey == targetSettlement.data.monthKey
+        && data.adjustmentType in [
+          'CHARGEBACK_DEDUCTION', 'REFUND_DEDUCTION', 'WITHHOLDING_TAX',
+          'MANUAL_CREDIT', 'MANUAL_DEBIT', 'PRIOR_PERIOD_CORRECTION'
+        ]
+        && data.amountCents is int && data.amountCents != 0
+        && (data.adjustmentType in ['CHARGEBACK_DEDUCTION', 'REFUND_DEDUCTION', 'WITHHOLDING_TAX', 'MANUAL_DEBIT']
+            ? data.amountCents < 0
+            : true)
+        && (data.adjustmentType == 'MANUAL_CREDIT'
+            ? data.amountCents > 0
+            : true)
+        && isValidString(data.reason, 10, 1000)
+        && isValidSha256Hex(data.get('referenceDocumentHash', null))
+        && data.createdAtEpochMs is int && data.createdAtEpochMs >= 0
+        && data.createdByUid == request.auth.uid;
+    }
+
+    // =========================================================================
+    // 3. Bidirectional Atomic Like Counter Helpers (/users/{uid}/likes <-> /episode_stats)
+    // =========================================================================
+    function userLikePath(uid, episodeId) {
+      return /databases/$(database)/documents/users/$(uid)/likes/$(episodeId);
+    }
+
+    function episodeStatsPath(episodeId) {
+      return /databases/$(database)/documents/episode_stats/$(episodeId);
+    }
+
+    function isAuthedVerifiedLikeTransition(uid, seriesId, episodeId) {
+      let beforeLike = get(userLikePath(uid, episodeId));
+      let afterLike = getAfter(userLikePath(uid, episodeId));
+      return isAuthedNotSuspended(uid)
+        && isSeriesAndEpisodePublishedInDb(seriesId, episodeId)
+        && beforeLike == null
+        && afterLike != null
+        && afterLike.data.keys().hasAll(['userId', 'seriesId', 'episodeId', 'isLiked', 'updatedAtEpochMs'])
+        && afterLike.data.keys().hasOnly(['userId', 'seriesId', 'episodeId', 'isLiked', 'updatedAtEpochMs'])
+        && afterLike.data.userId == uid
+        && afterLike.data.seriesId == seriesId
+        && afterLike.data.episodeId == episodeId
+        && afterLike.data.isLiked == true
+        && afterLike.data.updatedAtEpochMs is int;
+    }
+
+    function isVerifiedLikeTransition(seriesId, episodeId) {
+      return isSignedIn() && isAuthedVerifiedLikeTransition(request.auth.uid, seriesId, episodeId);
+    }
+
+    function isAuthedVerifiedUnlikeTransition(uid, seriesId, episodeId) {
+      let beforeLike = get(userLikePath(uid, episodeId));
+      let afterLike = getAfter(userLikePath(uid, episodeId));
+      return isAuthedNotSuspended(uid)
+        && isSeriesAndEpisodePublishedInDb(seriesId, episodeId)
+        && beforeLike != null
+        && beforeLike.data.userId == uid
+        && beforeLike.data.seriesId == seriesId
+        && beforeLike.data.episodeId == episodeId
+        && beforeLike.data.isLiked == true
+        && afterLike == null;
+    }
+
+    function isVerifiedUnlikeTransition(seriesId, episodeId) {
+      return isSignedIn() && isAuthedVerifiedUnlikeTransition(request.auth.uid, seriesId, episodeId);
+    }
+
+    function isCoupledStatsIncrementAfter(seriesId, episodeId) {
+      let beforeStats = get(episodeStatsPath(episodeId));
+      let afterStats = getAfter(episodeStatsPath(episodeId));
+      return afterStats != null
+        && afterStats.data.episodeId == episodeId
+        && afterStats.data.seriesId == seriesId
+        && (
+          (beforeStats == null && afterStats.data.likesCount == 1)
+          || (beforeStats != null
+              && beforeStats.data.seriesId == seriesId
+              && afterStats.data.likesCount == beforeStats.data.likesCount + 1)
+        );
+    }
+
+    function isCoupledStatsDecrementAfter(seriesId, episodeId) {
+      let beforeStats = get(episodeStatsPath(episodeId));
+      let afterStats = getAfter(episodeStatsPath(episodeId));
+      return beforeStats != null
+        && afterStats != null
+        && beforeStats.data.seriesId == seriesId
+        && afterStats.data.seriesId == seriesId
+        && afterStats.data.episodeId == episodeId
+        && afterStats.data.likesCount >= 0
+        && afterStats.data.likesCount == beforeStats.data.likesCount - 1;
+    }
+
+    // =========================================================================
+    // 4. Series, Private Series Rights, Financial Collections & Episodes Rules
+    // =========================================================================
+    match /series_rights/{seriesId} {
+      allow get, list: if isCallerPrimaryOwner();
+      allow create, update: if isCallerPrimaryOwner()
+        && isValidSeriesRightsSchema(request.resource.data, seriesId);
+      allow delete: if resource != null
+        && isCallerPrimaryOwner()
+        && !existsAfter(seriesDocPath(seriesId));
+    }
+
+    match /content_partners/{partnerId} {
+      allow get, list: if isCallerPrimaryOwner();
+      allow create: if isCallerPrimaryOwner()
+        && isValidContentPartnerSchema(request.resource.data, partnerId);
+      allow update: if resource != null
+        && isCallerPrimaryOwner()
+        && request.resource.data.createdAtEpochMs == resource.data.createdAtEpochMs
+        && isValidContentPartnerSchema(request.resource.data, partnerId);
+      allow delete: if false;
+    }
+
+    match /partner_contracts/{contractId} {
+      allow get, list: if isCallerPrimaryOwner();
+      allow create: if isCallerPrimaryOwner()
+        && isValidPartnerContractSchema(request.resource.data, contractId);
+      allow update: if resource != null
+        && isCallerPrimaryOwner()
+        && request.resource.data.createdAtEpochMs == resource.data.createdAtEpochMs
+        && request.resource.data.partnerId == resource.data.partnerId
+        && request.resource.data.seriesId == resource.data.seriesId
+        && isValidPartnerContractSchema(request.resource.data, contractId);
+      allow delete: if false;
+    }
+
+    match /monthly_settlements/{settlementId} {
+      allow get, list: if isCallerPrimaryOwner();
+      allow create: if isCallerPrimaryOwner()
+        && isValidMonthlySettlementSchema(request.resource.data, settlementId);
+      allow update: if resource != null
+        && isCallerPrimaryOwner()
+        && resource.data.status != 'PAID'
+        && request.resource.data.createdAtEpochMs == resource.data.createdAtEpochMs
+        && request.resource.data.monthKey == resource.data.monthKey
+        && request.resource.data.seriesId == resource.data.seriesId
+        && request.resource.data.partnerId == resource.data.partnerId
+        && request.resource.data.contractId == resource.data.contractId
+        && isValidMonthlySettlementSchema(request.resource.data, settlementId);
+      allow delete: if false;
+    }
+
+    match /settlement_adjustments/{adjustmentId} {
+      allow get, list: if isCallerPrimaryOwner();
+      allow create: if isCallerPrimaryOwner()
+        && isValidSettlementAdjustmentSchema(request.resource.data, adjustmentId);
+      allow update, delete: if false;
+    }
+
+    match /series/{seriesId} {
+      allow get: if isPublishedSeries(resource.data) || isAdmin();
+      allow list: if isPublishedSeriesListable(resource.data) || isAdmin();
+
+      // New series must start as 'draft' with isPublished == false, publicCatalogEligible == false, rightsExpireAtEpochMs == 0, and all episode counters at 0
+      allow create: if isAdmin()
+        && request.resource.data.publicationStatus == 'draft'
+        && request.resource.data.isPublished == false
+        && request.resource.data.totalEpisodesCount == 0
+        && request.resource.data.publishedEpisodesCount == 0
+        && request.resource.data.publishedToAudienceEpisodesCount == 0
+        && request.resource.data.get('lastPublishedBatchIndex', 0) == 0
+        && isValidSeriesCreate(request.resource.data, seriesId);
+
+      allow update: if resource != null
+        && isAdmin()
+        && request.resource.data.seriesId == resource.data.seriesId
+        && isValidSeriesUpdateAndTransition(seriesId, resource.data, request.resource.data);
+
+      // Series can ONLY be deleted when in 'draft' state with 0 total, 0 published, and 0 audience episodes,
+      // and no /series_rights/{seriesId} document remains after the batch (prevents orphaned episodes and orphaned rights)
+      allow delete: if resource != null
+        && isAdmin()
+        && resource.data.get('publicationStatus', 'draft') == 'draft'
+        && resource.data.get('isPublished', false) == false
+        && resource.data.get('totalEpisodesCount', 0) == 0
+        && resource.data.get('publishedEpisodesCount', 0) == 0
+        && resource.data.get('publishedToAudienceEpisodesCount', 0) == 0
+        && !existsAfter(seriesRightsPath(seriesId));
+
+      match /episodes/{episodeId} {
+        allow get, list: if (isPublishedEpisode(resource.data) && isSeriesPublishedInDb(seriesId)) || isAdmin();
+
+        allow create: if isAdmin()
+          && isValidEpisodeSchema(request.resource.data, seriesId, episodeId)
+          && request.resource.data.seriesIsPublished == false
+          && isParentSeriesSyncedWithEpisodeCreate(
+            seriesId,
+            episodeId,
+            request.resource.data.isPublished ? 1 : 0
+          );
+
+        allow update: if resource != null
+          && isAdmin()
+          && request.resource.data.seriesId == resource.data.seriesId
+          && request.resource.data.episodeId == resource.data.episodeId
+          && isValidEpisodeSchema(request.resource.data, seriesId, episodeId)
+          && isParentSeriesSyncedWithEpisodeUpdate(
+            seriesId,
+            episodeId,
+            resource.data,
+            request.resource.data
+          );
+
+        allow delete: if resource != null
+          && isAdmin()
+          && !existsAfter(episodeStatsPath(episodeId))
+          && isParentSeriesSyncedWithEpisodeDelete(
+            seriesId,
+            episodeId,
+            resource.data.get('isPublished', false) == true ? 1 : 0
+          );
+
+        match /comments/{commentId} {
+          allow get, list: if isSeriesAndEpisodePublishedInDb(seriesId, episodeId) || isModeratorOrAdmin();
+          allow create: if isSignedIn()
+            && isNotSuspended()
+            && isSeriesAndEpisodePublishedInDb(seriesId, episodeId)
+            && request.resource.data.keys().hasAll([
+              'id', 'seriesId', 'episodeId', 'userId', 'authorName', 'message', 'timestampLabel', 'createdAtEpochMs'
+            ])
+            && request.resource.data.keys().hasOnly([
+              'id', 'seriesId', 'episodeId', 'userId', 'authorName', 'message', 'timestampLabel', 'createdAtEpochMs'
+            ])
+            && request.resource.data.id == commentId
+            && request.resource.data.seriesId == seriesId
+            && request.resource.data.episodeId == episodeId
+            && request.resource.data.userId == request.auth.uid
+            && isValidString(request.resource.data.authorName, 1, 80)
+            && isValidString(request.resource.data.message, 1, 500)
+            && isValidString(request.resource.data.timestampLabel, 1, 40)
+            && request.resource.data.createdAtEpochMs is int
+            && request.resource.data.createdAtEpochMs >= 0;
+          allow update: if false;
+          allow delete: if (isSignedIn() && resource != null && resource.data.userId == request.auth.uid) || isModeratorOrAdmin();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. Public Episode Like Counter (/episode_stats/{episodeId})
+    // =========================================================================
+    match /episode_stats/{episodeId} {
+      allow get, list: if true;
+
+      allow create: if request.resource.data.keys().hasAll(['episodeId', 'seriesId', 'likesCount', 'updatedAtEpochMs'])
+        && request.resource.data.keys().hasOnly(['episodeId', 'seriesId', 'likesCount', 'updatedAtEpochMs'])
+        && request.resource.data.episodeId == episodeId
+        && isValidString(request.resource.data.seriesId, 1, 120)
+        && request.resource.data.updatedAtEpochMs is int
+        && request.resource.data.updatedAtEpochMs >= 0
+        && (
+          (isAdmin() && request.resource.data.likesCount == 0)
+          || (request.resource.data.likesCount == 1 && isVerifiedLikeTransition(request.resource.data.seriesId, episodeId))
+        );
+
+      allow update: if request.resource.data.keys().hasAll(['episodeId', 'seriesId', 'likesCount', 'updatedAtEpochMs'])
+        && request.resource.data.keys().hasOnly(['episodeId', 'seriesId', 'likesCount', 'updatedAtEpochMs'])
+        && request.resource.data.episodeId == resource.data.episodeId
+        && request.resource.data.seriesId == resource.data.seriesId
+        && request.resource.data.likesCount is int
+        && request.resource.data.likesCount >= 0
+        && request.resource.data.updatedAtEpochMs is int
+        && request.resource.data.updatedAtEpochMs >= 0
+        && (
+          (request.resource.data.likesCount == resource.data.likesCount + 1
+            && isVerifiedLikeTransition(resource.data.seriesId, episodeId))
+          || (request.resource.data.likesCount == resource.data.likesCount - 1
+            && isVerifiedUnlikeTransition(resource.data.seriesId, episodeId))
+        );
+
+      allow delete: if isAdmin()
+        && !existsAfter(episodeDocPath(resource.data.seriesId, episodeId));
+    }
+
+    // =========================================================================
+    // 6. User Private Documents & Subcollections (/users/{userId}/...)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isNotSuspended()
+        && request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'updatedAtEpochMs'])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'autoPlayNextEpisode',
+          'highDefinitionOverWifi', 'arabicSubtitlesEnabled', 'updatedAtEpochMs'
+        ])
+        && request.resource.data.uid == userId
+        && isValidString(request.resource.data.displayName, 1, 100)
+        && isValidString(request.resource.data.email, 3, 254)
+        && request.resource.data.updatedAtEpochMs is int;
+      allow update: if isOwner(userId)
+        && isNotSuspended()
+        && request.resource.data.keys().hasAll(['uid', 'displayName', 'email', 'updatedAtEpochMs'])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'autoPlayNextEpisode',
+          'highDefinitionOverWifi', 'arabicSubtitlesEnabled', 'updatedAtEpochMs'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.email == resource.data.email
+        && isValidString(request.resource.data.displayName, 1, 100)
+        && request.resource.data.updatedAtEpochMs is int;
+      allow delete: if !isTargetRegisteredOwner(userId)
+        && !isTargetRegisteredOwnerAfter(userId)
+        && !isProtectedPrimaryOwner(userId)
+        && (isOwner(userId) || isOwnerAdmin());
+
+      match /watch_history/{episodeId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isNotSuspended()
+          && isValidWatchHistoryWrite(userId, episodeId, request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /likes/{episodeId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isNotSuspended()
+          && request.resource.data.keys().hasAll(['userId', 'seriesId', 'episodeId', 'isLiked', 'updatedAtEpochMs'])
+          && request.resource.data.keys().hasOnly(['userId', 'seriesId', 'episodeId', 'isLiked', 'updatedAtEpochMs'])
+          && request.resource.data.userId == userId
+          && isValidString(request.resource.data.seriesId, 1, 120)
+          && request.resource.data.episodeId == episodeId
+          && request.resource.data.isLiked == true
+          && request.resource.data.updatedAtEpochMs is int
+          && isSeriesAndEpisodePublishedInDb(request.resource.data.seriesId, episodeId)
+          && isCoupledStatsIncrementAfter(request.resource.data.seriesId, episodeId);
+        allow update: if false;
+        // If the original episode still exists, deleting a like MUST decrement /episode_stats/{episodeId};
+        // if the original episode was deleted by Admin, the user is allowed to clean up their orphaned like doc.
+        allow delete: if isOwner(userId)
+          && isNotSuspended()
+          && (
+            !exists(episodeDocPath(resource.data.seriesId, episodeId))
+            || isCoupledStatsDecrementAfter(resource.data.seriesId, episodeId)
+          );
+      }
+
+      match /favorites/{seriesId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isNotSuspended()
+          && request.resource.data.keys().hasAll(['userId', 'seriesId', 'addedAtEpochMs'])
+          && request.resource.data.keys().hasOnly(['userId', 'seriesId', 'addedAtEpochMs'])
+          && request.resource.data.userId == userId
+          && request.resource.data.seriesId == seriesId
+          && request.resource.data.addedAtEpochMs is int;
+        allow delete: if isOwner(userId);
+      }
+
+      match /diagnostics/{probeId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasAll(['probeId', 'userId', 'packageName', 'createdAtEpochMs'])
+          && request.resource.data.keys().hasOnly(['probeId', 'userId', 'packageName', 'createdAtEpochMs'])
+          && request.resource.data.probeId == probeId
+          && request.resource.data.userId == userId
+          && request.resource.data.packageName == 'com.aistudio.dramaplus.rtxwkm'
+          && request.resource.data.createdAtEpochMs is int;
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // =========================================================================
+    // 6B. Cloud Rewards System (7 Collections — Cloud Functions Authoritative & Fail-Closed)
+    // =========================================================================
+    function rewardGlobalConfigPath() {
+      return /databases/$(database)/documents/reward_config/global;
+    }
+
+    // Fail-Closed Policy:
+    // Rewards are considered active IF AND ONLY IF /reward_config/global exists
+    // AND rewardsSystemEnabled is explicitly set to true.
+    function isRewardsSystemEnabledFailClosed() {
+      let cfg = get(rewardGlobalConfigPath());
+      return cfg != null && cfg.data.get('rewardsSystemEnabled', false) == true;
+    }
+
+    function isCallerValidClaimId(claimId) {
+      return isSignedIn()
+        && claimId is string
+        && claimId.size() >= 8
+        && claimId.size() <= 180
+        && (
+          claimId.matches('^daily_' + request.auth.uid + '_[0-9]+$')
+          || claimId == ('mission_' + request.auth.uid + '_watch_3')
+          || claimId == ('mission_' + request.auth.uid + '_fav_2')
+          || claimId == ('mission_' + request.auth.uid + '_like_2')
+        );
+    }
+
+    function isCallerValidProgressId(progressId) {
+      return isSignedIn()
+        && progressId is string
+        && progressId.size() >= request.auth.uid.size() + 2
+        && progressId.size() <= 200
+        && progressId.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]+$');
+    }
+
+    function isValidRewardMissionSchema(missionId, data) {
+      return data.keys().hasAll([
+          'missionId', 'title', 'description', 'missionType',
+          'pointsReward', 'targetCount', 'isRepeatableDaily',
+          'enabled', 'sortOrder', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.keys().hasOnly([
+          'missionId', 'title', 'description', 'missionType',
+          'pointsReward', 'targetCount', 'isRepeatableDaily',
+          'enabled', 'sortOrder', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.missionId == missionId
+        && isValidString(data.title, 1, 120)
+        && isValidString(data.description, 1, 500)
+        && data.missionType in ['DAILY_CHECKIN', 'WATCH_EPISODES', 'FAVORITE_SERIES', 'LIKE_EPISODES']
+        && data.pointsReward is int && data.pointsReward >= 1 && data.pointsReward <= 1000
+        && data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 100
+        && data.isRepeatableDaily is bool
+        && data.enabled is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0
+        && data.updatedByUid == request.auth.uid;
+    }
+
+    function isValidRewardConfigSchema(configId, data) {
+      return configId == 'global'
+        && data.keys().hasAll([
+          'configId', 'rewardsSystemEnabled', 'dailyCheckInBasePoints',
+          'maxFreePointsBalance', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.keys().hasOnly([
+          'configId', 'rewardsSystemEnabled', 'dailyCheckInBasePoints',
+          'maxFreePointsBalance', 'redemptionEnabled', 'minRedemptionPoints',
+          'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && data.configId == 'global'
+        && data.rewardsSystemEnabled is bool
+        && data.dailyCheckInBasePoints is int
+        && data.dailyCheckInBasePoints >= 1
+        && data.dailyCheckInBasePoints <= 1000
+        && data.maxFreePointsBalance is int
+        && data.maxFreePointsBalance >= data.dailyCheckInBasePoints
+        && data.maxFreePointsBalance <= 10000000
+        && (!('redemptionEnabled' in data) || data.redemptionEnabled is bool)
+        && (!('minRedemptionPoints' in data) || (data.minRedemptionPoints is int && data.minRedemptionPoints >= 1))
+        && data.updatedAtEpochMs is int && data.updatedAtEpochMs >= 0
+        && data.updatedByUid == request.auth.uid;
+    }
+
+    // 1. /reward_wallets/{userId} — Read own or Admin; All client writes strictly forbidden
+    match /reward_wallets/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 2. /reward_ledger/{entryId} — Append-Only via Cloud Functions; Read own or Admin; All client writes strictly forbidden
+    match /reward_ledger/{entryId} {
+      allow get: if (isSignedIn() && resource != null && resource.data.uid == request.auth.uid) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 3. /reward_claims/{claimId} — Read own (including own deterministic ID existence check) or Admin; All client writes strictly forbidden
+    match /reward_claims/{claimId} {
+      allow get: if (isSignedIn() && (
+          (resource != null && resource.data.uid == request.auth.uid)
+          || (resource == null && isCallerValidClaimId(claimId))
+        )) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 4. /reward_progress/{progressId} — Read own (including own deterministic ID existence check) or Admin; All client writes strictly forbidden
+    match /reward_progress/{progressId} {
+      allow get: if (isSignedIn() && (
+          (resource != null && resource.data.uid == request.auth.uid)
+          || (resource == null && isCallerValidProgressId(progressId))
+        )) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 5. /reward_redemptions/{redemptionId} — Read own or Admin; All client writes strictly forbidden
+    match /reward_redemptions/{redemptionId} {
+      allow get: if (isSignedIn() && resource != null && resource.data.uid == request.auth.uid) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 6. /reward_missions/{missionId} — Fail-Closed for regular users (requires /reward_config/global.rewardsSystemEnabled == true and mission.enabled == true); Primary Owner manages definitions; delete forbidden
+    match /reward_missions/{missionId} {
+      allow get: if (isSignedIn() && isNotSuspended() && resource != null && resource.data.enabled == true && isRewardsSystemEnabledFailClosed()) || isAdmin();
+      allow list: if (isSignedIn() && isNotSuspended() && resource.data.enabled == true && isRewardsSystemEnabledFailClosed()) || isAdmin();
+      allow create: if isCallerPrimaryOwner()
+        && isValidRewardMissionSchema(missionId, request.resource.data);
+      allow update: if isCallerPrimaryOwner()
+        && isValidRewardMissionSchema(missionId, request.resource.data)
+        && request.resource.data.updatedAtEpochMs >= resource.data.updatedAtEpochMs;
+      allow delete: if false;
+    }
+
+    // 7. /reward_config/{configId} — Signed-in non-suspended users read 'global'; Primary Owner creates/updates 'global'; delete forbidden
+    match /reward_config/{configId} {
+      allow get: if (isSignedIn() && isNotSuspended() && configId == 'global') || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isCallerPrimaryOwner()
+        && isValidRewardConfigSchema(configId, request.resource.data);
+      allow update: if isCallerPrimaryOwner()
+        && isValidRewardConfigSchema(configId, request.resource.data)
+        && request.resource.data.updatedAtEpochMs >= resource.data.updatedAtEpochMs;
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 7. Admin Roles & Multi-Layer Owner Lockout Protection
+    // =========================================================================
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow list: if isAdmin();
+
+      // Create:
+      // - Only an active Owner can create admin docs, and MUST keep /managed_users and /app_config/owner_guard in sync.
+      // - A newly created admin doc can NEVER claim isPrimaryOwner == true.
+      // - Creating a secondary 'owner' requires Primary Owner authorization.
+      allow create: if isOwnerAdmin()
+        && request.resource.data.keys().hasAll(['uid', 'email', 'role', 'enabled'])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'enabled', 'isPrimaryOwner', 'updatedAtEpochMs'
+        ])
+        && request.resource.data.uid == adminUid
+        && isValidString(request.resource.data.email, 3, 254)
+        && request.resource.data.role in ['owner', 'admin', 'moderator']
+        && request.resource.data.enabled is bool
+        && !isPrimaryOwnerDoc(request.resource.data)
+        && isRoleSyncedAfter(adminUid)
+        && (
+          request.resource.data.role != 'owner'
+          || isAuthorizedByPrimaryOwnerAfter(adminUid)
+        );
+
+      // Update:
+      // - Enforces strict isRoleSyncedAfter(adminUid) on every transition.
+      // - Primary Owner identity (uid, email, role == 'owner', enabled == true, isPrimaryOwner == true) can NEVER be downgraded or altered.
+      // - Secondary owners can NEVER set isPrimaryOwner == true on themselves or anyone else.
+      allow update: if isOwnerAdmin()
+        && request.resource.data.keys().hasAll(['uid', 'email', 'role', 'enabled'])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'enabled', 'isPrimaryOwner', 'updatedAtEpochMs'
+        ])
+        && request.resource.data.uid == adminUid
+        && resource.data.get('uid', adminUid) == adminUid
+        && isValidString(request.resource.data.email, 3, 254)
+        && request.resource.data.role in ['owner', 'admin', 'moderator']
+        && request.resource.data.enabled is bool
+        && isRoleSyncedAfter(adminUid)
+        && (
+          // Case A: Non-owner to non-owner transition (e.g. admin <-> moderator, or enabling/disabling admin/moderator)
+          (resource.data.role != 'owner'
+            && request.resource.data.role != 'owner'
+            && 'uid' in resource.data
+            && request.resource.data.email == resource.data.email
+            && !isProtectedPrimaryOwner(adminUid)
+            && !isPrimaryOwnerDoc(request.resource.data))
+          ||
+          // Case B: Promoting an existing admin/moderator to secondary owner (only Primary Owner can authorize)
+          (resource.data.role != 'owner'
+            && request.resource.data.role == 'owner'
+            && request.resource.data.enabled == true
+            && 'uid' in resource.data
+            && request.resource.data.email == resource.data.email
+            && !isPrimaryOwnerDoc(request.resource.data)
+            && isAuthorizedByPrimaryOwnerAfter(adminUid))
+          ||
+          // Case C: Updating an Owner while keeping role == 'owner', enabled == true, and immutable email
+          (resource.data.role == 'owner'
+            && request.resource.data.role == 'owner'
+            && request.resource.data.enabled == true
+            && (
+              // Subcase C1: Primary Owner (verified against owner_guard after batch)
+              (request.auth.uid == adminUid
+                && isPrimaryOwnerDoc(request.resource.data)
+                && request.resource.data.email == 'elkwmndo8778@gmail.com'
+                && resource.data.get('email', '').lower() in ['', 'elkwmndo8778@gmail.com']
+                && (
+                  ('uid' in resource.data
+                    && isPrimaryOwnerDoc(resource.data)
+                    && request.resource.data.email == resource.data.email)
+                  || (isVerifiedPrimaryOwnerEmailToken() && get(ownerGuardPath()) == null)
+                )
+                && getAfter(ownerGuardPath()) != null
+                && getAfter(ownerGuardPath()).data.primaryOwnerUid == adminUid)
+              ||
+              // Subcase C2: Secondary Owner (isPrimaryOwner must remain false)
+              ('uid' in resource.data
+                && request.resource.data.email == resource.data.email
+                && !isProtectedPrimaryOwner(adminUid)
+                && !isPrimaryOwnerDoc(request.resource.data))
+            ))
+          ||
+          // Case D: Demoting or disabling a secondary owner (never self, never Primary Owner, must be authorized by Primary Owner)
+          (resource.data.role == 'owner'
+            && (request.resource.data.role != 'owner' || request.resource.data.enabled == false)
+            && 'uid' in resource.data
+            && request.resource.data.email == resource.data.email
+            && request.auth.uid != adminUid
+            && !isProtectedPrimaryOwner(adminUid)
+            && !isPrimaryOwnerDoc(request.resource.data)
+            && isAuthorizedByPrimaryOwnerAfter(adminUid))
+        );
+
+      // Delete:
+      // - Never self, never Primary Owner, and must sync with /managed_users (role -> 'user') and /app_config/owner_guard.
+      allow delete: if isOwnerAdmin()
+        && request.auth.uid != adminUid
+        && !isProtectedPrimaryOwner(adminUid)
+        && isRoleSyncedAfter(adminUid)
+        && (
+          resource.data.role != 'owner'
+          || isAuthorizedByPrimaryOwnerAfter(adminUid)
+        );
+    }
+
+    match /managed_users/{targetUserId} {
+      allow get: if isOwner(targetUserId) || isAdmin();
+      allow list: if isAdmin();
+
+      // Synchronized role verification between /managed_users, /admins, and /app_config/owner_guard
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'isPremium', 'isSuspended', 'lastActiveLabel', 'updatedAtEpochMs'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'isPremium', 'isSuspended', 'lastActiveLabel', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && request.resource.data.uid == targetUserId
+        && isValidString(request.resource.data.displayName, 1, 100)
+        && isValidString(request.resource.data.email, 3, 254)
+        && request.resource.data.role in ['user', 'moderator', 'admin', 'owner']
+        && request.resource.data.isPremium is bool
+        && request.resource.data.isSuspended is bool
+        && isValidString(request.resource.data.lastActiveLabel, 1, 60)
+        && request.resource.data.updatedAtEpochMs is int
+        && isRoleSyncedAfter(targetUserId)
+        && (
+          // 1) OwnerAdmin can manage records as long as Primary Owner is never suspended, demoted, or email-changed
+          (isOwnerAdmin()
+            && (!isProtectedPrimaryOwner(targetUserId)
+                || (request.resource.data.role == 'owner'
+                    && request.resource.data.isSuspended == false
+                    && (resource == null
+                        || request.resource.data.email == resource.data.email
+                        || (request.auth.uid == targetUserId
+                            && isVerifiedPrimaryOwnerEmailToken()
+                            && resource.data.get('email', '').lower() in ['', 'elkwmndo8778@gmail.com']
+                            && request.resource.data.email == 'elkwmndo8778@gmail.com')))))
+          ||
+          // 2) Sub-Admin (role == 'admin') can only manage regular 'user' records (cannot promote/demote/touch admins, moderators, or owners)
+          (!isOwnerAdmin()
+            && !isProtectedPrimaryOwner(targetUserId)
+            && !isTargetRegisteredOwner(targetUserId)
+            && (resource == null || resource.data.role == 'user')
+            && request.resource.data.role == 'user')
+        );
+
+      allow delete: if isOwnerAdmin()
+        && request.auth.uid != targetUserId
+        && !isProtectedPrimaryOwner(targetUserId)
+        && !isTargetRegisteredOwner(targetUserId)
+        && !isTargetRegisteredOwnerAfter(targetUserId)
+        && resource.data.role != 'owner'
+        && isRoleSyncedAfter(targetUserId);
+    }
+
+    // =========================================================================
+    // 8. App Configuration & Owner Guard Registry
+    // =========================================================================
+    match /app_config/public_status {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'maintenanceMode', 'forceUpdateRequired', 'minSupportedVersion', 'announcementBanner', 'updatedAtEpochMs'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'maintenanceMode', 'forceUpdateRequired', 'minSupportedVersion', 'announcementBanner',
+          'catalogUpdatedAtEpochMs', 'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && request.resource.data.maintenanceMode is bool
+        && request.resource.data.forceUpdateRequired is bool
+        && isValidString(request.resource.data.minSupportedVersion, 1, 30)
+        && isValidString(request.resource.data.announcementBanner, 0, 500)
+        && isValidOptionalNonNegativeInt(request.resource.data.get('catalogUpdatedAtEpochMs', null))
+        && request.resource.data.updatedAtEpochMs is int
+        && request.resource.data.updatedAtEpochMs >= 0
+        && isValidOptionalString(request.resource.data.get('updatedByUid', null), 128);
+      allow delete: if false;
+    }
+
+    match /app_config/admin_settings {
+      allow get, list: if isAdmin();
+      allow create, update: if isCallerPrimaryOwner()
+        && request.resource.data.keys().hasAll([
+          'monthlyPriceUsd', 'annualPriceUsd', 'freeTrialDays',
+          'premiumAdFreeEnabled', 'premiumUltraHdEnabled',
+          'adsEnabled', 'bannerAdsEnabled', 'preRollVideoAdsEnabled',
+          'interstitialFrequencyEpisodes', 'updatedAtEpochMs'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'monthlyPriceUsd', 'annualPriceUsd', 'freeTrialDays',
+          'premiumAdFreeEnabled', 'premiumUltraHdEnabled',
+          'premiumEarlyAccessEnabled', 'premiumOfflineDownloadEnabled', 'vipBadgeLabel',
+          'adsEnabled', 'bannerAdsEnabled', 'preRollVideoAdsEnabled',
+          'interstitialFrequencyEpisodes', 'adNetworkProviderLabel',
+          'updatedAtEpochMs', 'updatedByUid'
+        ])
+        && (request.resource.data.monthlyPriceUsd is int || request.resource.data.monthlyPriceUsd is float)
+        && request.resource.data.monthlyPriceUsd >= 0
+        && (request.resource.data.annualPriceUsd is int || request.resource.data.annualPriceUsd is float)
+        && request.resource.data.annualPriceUsd >= 0
+        && request.resource.data.freeTrialDays is int
+        && request.resource.data.freeTrialDays >= 0
+        && request.resource.data.premiumAdFreeEnabled is bool
+        && request.resource.data.premiumUltraHdEnabled is bool
+        && request.resource.data.adsEnabled is bool
+        && request.resource.data.bannerAdsEnabled is bool
+        && request.resource.data.preRollVideoAdsEnabled is bool
+        && request.resource.data.interstitialFrequencyEpisodes is int
+        && request.resource.data.interstitialFrequencyEpisodes >= 1
+        && request.resource.data.updatedAtEpochMs is int
+        && isValidOptionalString(request.resource.data.get('updatedByUid', null), 128);
+      allow delete: if false;
+    }
+
+    match /app_config/owner_guard {
+      allow get, list: if isAdmin();
+
+      // Bootstrap creation: ONLY the founding verified Primary Owner ('elkwmndo8778@gmail.com') can initialize owner_guard
+      allow create: if isVerifiedPrimaryOwnerEmailToken()
+        && request.resource.data.keys().hasAll(['primaryOwnerUid', 'activeOwnerUids', 'updatedAtEpochMs'])
+        && request.resource.data.keys().hasOnly(['primaryOwnerUid', 'activeOwnerUids', 'updatedAtEpochMs'])
+        && request.resource.data.primaryOwnerUid == request.auth.uid
+        && request.resource.data.activeOwnerUids == [request.auth.uid]
+        && request.resource.data.updatedAtEpochMs is int
+        && isValidOwnerGuardList(request.resource.data.activeOwnerUids, request.auth.uid)
+        && isOwnerAdmin()
+        && (
+          !('uid' in get(adminDocPath(request.auth.uid)).data)
+          || get(adminDocPath(request.auth.uid)).data.uid == request.auth.uid
+        )
+        && get(adminDocPath(request.auth.uid)).data.get('email', '').lower() in ['', 'elkwmndo8778@gmail.com']
+        && getAfter(adminDocPath(request.auth.uid)) != null
+        && getAfter(adminDocPath(request.auth.uid)).data.uid == request.auth.uid
+        && getAfter(adminDocPath(request.auth.uid)).data.email == 'elkwmndo8778@gmail.com'
+        && isPrimaryOwnerDoc(getAfter(adminDocPath(request.auth.uid)).data);
+
+      // Update: ONLY the Primary Owner can update owner_guard, primaryOwnerUid is immutable,
+      // and any removed owner UID must simultaneously be demoted/disabled/deleted in /admins.
+      allow update: if isOwnerAdmin()
+        && request.auth.uid == resource.data.primaryOwnerUid
+        && request.resource.data.keys().hasAll(['primaryOwnerUid', 'activeOwnerUids', 'updatedAtEpochMs'])
+        && request.resource.data.keys().hasOnly(['primaryOwnerUid', 'activeOwnerUids', 'updatedAtEpochMs'])
+        && request.resource.data.primaryOwnerUid == resource.data.primaryOwnerUid
+        && isPrimaryOwnerDoc(getAfter(adminDocPath(resource.data.primaryOwnerUid)).data)
+        && isValidOwnerGuardList(request.resource.data.activeOwnerUids, resource.data.primaryOwnerUid)
+        && areAllRemovedOwnersCleanedUp(resource.data.activeOwnerUids, request.resource.data.activeOwnerUids)
+        && request.resource.data.updatedAtEpochMs is int;
+
+      allow delete: if false;
+    }
+
+    // Legacy read-only fallback for Admin migration of /app_config/global_settings (writes strictly blocked)
+    match /app_config/global_settings {
+      allow get: if isAdmin();
+      allow list, create, update, delete: if false;
+    }
+  }
+}

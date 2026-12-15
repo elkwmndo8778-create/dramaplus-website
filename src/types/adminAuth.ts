@@ -23,6 +23,7 @@ export type AdminDenialReasonCode =
 
 export type AdminVerificationErrorCode =
   | 'FIREBASE_NOT_CONFIGURED'
+  | 'FIREBASE_INIT_ERROR'
   | 'ADMINS_READ_ERROR'
   | 'ADMINS_PERMISSION_DENIED'
   | 'MANAGED_USER_READ_ERROR'

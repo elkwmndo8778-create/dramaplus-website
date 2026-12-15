@@ -2,16 +2,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { getFirebaseClient } from '../lib/firebaseClient';
 import {
+  classifyAuthSignInError,
   signInAdminWithEmail,
+  signInAdminWithGoogle,
   signOutAdmin,
   toAuthUserSnapshot,
   verifyAdminSession,
 } from '../services/adminAuthService';
 import { AdminSessionState } from '../types/adminAuth';
 
+const AUTH_BOOTSTRAP_TIMEOUT_MS = 10_000;
+
 function createInitialState(): AdminSessionState {
   const client = getFirebaseClient();
   if (!client.configured) {
+    if (client.initError) {
+      return {
+        status: 'verificationError',
+        authUser: null,
+        verifiedProfile: null,
+        denialReason: null,
+        errorCode: 'FIREBASE_INIT_ERROR',
+        errorDetail: client.initError,
+        isConfigured: false,
+        missingConfigKeys: [],
+      };
+    }
     return {
       status: 'verificationError',
       authUser: null,
@@ -42,8 +58,11 @@ function createInitialState(): AdminSessionState {
  */
 export function useAdminSession() {
   const [session, setSession] = useState<AdminSessionState>(createInitialState);
-  const [signInBusy, setSignInBusy] = useState(false);
+  const [signInMethodBusy, setSignInMethodBusy] = useState<
+    'email' | 'google' | null
+  >(null);
   const [signInError, setSignInError] = useState<string | null>(null);
+  const [listenerEpoch, setListenerEpoch] = useState(0);
 
   const runCounterRef = useRef(0);
   const currentUserRef = useRef<User | null>(null);
@@ -114,22 +133,55 @@ export function useAdminSession() {
   useEffect(() => {
     const client = getFirebaseClient();
     if (!client.configured || !client.auth) {
+      setSession(
+        client.initError
+          ? {
+              status: 'verificationError',
+              authUser: null,
+              verifiedProfile: null,
+              denialReason: null,
+              errorCode: 'FIREBASE_INIT_ERROR',
+              errorDetail: client.initError,
+              isConfigured: false,
+              missingConfigKeys: [],
+            }
+          : {
+              status: 'verificationError',
+              authUser: null,
+              verifiedProfile: null,
+              denialReason: null,
+              errorCode: 'FIREBASE_NOT_CONFIGURED',
+              errorDetail: `Missing env keys: ${client.missingKeys.join(', ')}`,
+              isConfigured: false,
+              missingConfigKeys: client.missingKeys,
+            }
+      );
+      return;
+    }
+
+    let authResolved = false;
+    const bootstrapTimer = setTimeout(() => {
+      if (authResolved) {
+        return;
+      }
+      runCounterRef.current += 1;
       setSession({
         status: 'verificationError',
         authUser: null,
         verifiedProfile: null,
         denialReason: null,
-        errorCode: 'FIREBASE_NOT_CONFIGURED',
-        errorDetail: `Missing env keys: ${client.missingKeys.join(', ')}`,
-        isConfigured: false,
-        missingConfigKeys: client.missingKeys,
+        errorCode: 'VERIFICATION_TIMEOUT',
+        errorDetail: 'Timed out waiting for Firebase Auth session state.',
+        isConfigured: true,
+        missingConfigKeys: [],
       });
-      return;
-    }
+    }, AUTH_BOOTSTRAP_TIMEOUT_MS);
 
     const unsubscribe = onAuthStateChanged(
       client.auth,
       (user) => {
+        authResolved = true;
+        clearTimeout(bootstrapTimer);
         currentUserRef.current = user;
         if (!user) {
           runCounterRef.current += 1;
@@ -148,6 +200,8 @@ export function useAdminSession() {
         void runVerification(user);
       },
       (err) => {
+        authResolved = true;
+        clearTimeout(bootstrapTimer);
         runCounterRef.current += 1;
         setSession({
           status: 'verificationError',
@@ -163,30 +217,56 @@ export function useAdminSession() {
     );
 
     return () => {
+      authResolved = true;
+      clearTimeout(bootstrapTimer);
       runCounterRef.current += 1;
       unsubscribe();
     };
-  }, [runVerification]);
+  }, [runVerification, listenerEpoch]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     setSignInError(null);
-    setSignInBusy(true);
+    setSignInMethodBusy('email');
     try {
       await signInAdminWithEmail(email, password);
     } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : 'auth/unknown';
-      setSignInError(code);
+      const classified = classifyAuthSignInError(err);
+      if (!classified.cancelled) {
+        setSignInError(classified.errorCode);
+      }
     } finally {
-      setSignInBusy(false);
+      setSignInMethodBusy(null);
+    }
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    setSignInError(null);
+    setSignInMethodBusy('google');
+    try {
+      await signInAdminWithGoogle();
+    } catch (err) {
+      const classified = classifyAuthSignInError(err);
+      // Graceful cancellation: closing the Google popup does not display a misleading error.
+      if (!classified.cancelled) {
+        setSignInError(classified.errorCode);
+      }
+    } finally {
+      setSignInMethodBusy(null);
     }
   }, []);
 
   const revalidate = useCallback(async () => {
     const user = currentUserRef.current;
     if (!user) {
+      setSession((prev) => ({
+        ...prev,
+        status: 'checking',
+        verifiedProfile: null,
+        denialReason: null,
+        errorCode: null,
+        errorDetail: null,
+      }));
+      setListenerEpoch((prev) => prev + 1);
       return;
     }
     setSession((prev) => ({
@@ -210,7 +290,9 @@ export function useAdminSession() {
   return {
     session,
     signIn,
-    signInBusy,
+    signInWithGoogle,
+    signInBusy: signInMethodBusy !== null,
+    signInMethodBusy,
     signInError,
     revalidate,
     logout,

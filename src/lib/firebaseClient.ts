@@ -1,5 +1,14 @@
 import { FirebaseApp, getApp, getApps, initializeApp } from 'firebase/app';
-import { Auth, getAuth } from 'firebase/auth';
+import {
+  Auth,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  inMemoryPersistence,
+} from 'firebase/auth';
 import {
   Firestore,
   getFirestore,
@@ -20,6 +29,7 @@ export interface FirebaseWebConfig {
 export interface FirebaseClientHandle {
   configured: boolean;
   missingKeys: string[];
+  initError: string | null;
   app: FirebaseApp | null;
   auth: Auth | null;
   db: Firestore | null;
@@ -35,34 +45,48 @@ const REQUIRED_ENV_KEYS = [
 
 let cachedHandle: FirebaseClientHandle | null = null;
 
-function readEnvMap(): Record<string, string | undefined> {
+function readTrimmedEnvValue(getter: () => unknown): string {
   try {
-    const meta = import.meta as unknown as {
-      env?: Record<string, string | undefined>;
-    };
-    return meta.env ?? {};
+    const value = getter();
+    return typeof value === 'string' ? value.trim() : '';
   } catch {
-    return {};
+    return '';
   }
-}
-
-function readTrimmed(
-  env: Record<string, string | undefined>,
-  key: string
-): string {
-  const value = env[key];
-  return typeof value === 'string' ? value.trim() : '';
 }
 
 export function readFirebaseWebConfig(): {
   config: FirebaseWebConfig | null;
   missingKeys: string[];
 } {
-  const env = readEnvMap();
-  const missingKeys: string[] = [];
+  // Direct static Vite env accesses so Vite injects/replaces values in both Dev Preview and Production Build.
+  const apiKey = readTrimmedEnvValue(() => import.meta.env.VITE_FIREBASE_API_KEY);
+  const authDomain = readTrimmedEnvValue(
+    () => import.meta.env.VITE_FIREBASE_AUTH_DOMAIN
+  );
+  const projectId = readTrimmedEnvValue(
+    () => import.meta.env.VITE_FIREBASE_PROJECT_ID
+  );
+  const appId = readTrimmedEnvValue(() => import.meta.env.VITE_FIREBASE_APP_ID);
+  const storageBucket = readTrimmedEnvValue(
+    () => import.meta.env.VITE_FIREBASE_STORAGE_BUCKET
+  );
+  const messagingSenderId = readTrimmedEnvValue(
+    () => import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID
+  );
+  const databaseId = readTrimmedEnvValue(
+    () => import.meta.env.VITE_FIREBASE_DATABASE_ID
+  );
 
+  const requiredValues: Record<(typeof REQUIRED_ENV_KEYS)[number], string> = {
+    VITE_FIREBASE_API_KEY: apiKey,
+    VITE_FIREBASE_AUTH_DOMAIN: authDomain,
+    VITE_FIREBASE_PROJECT_ID: projectId,
+    VITE_FIREBASE_APP_ID: appId,
+  };
+
+  const missingKeys: string[] = [];
   for (const key of REQUIRED_ENV_KEYS) {
-    if (!readTrimmed(env, key)) {
+    if (!requiredValues[key]) {
       missingKeys.push(key);
     }
   }
@@ -71,25 +95,36 @@ export function readFirebaseWebConfig(): {
     return { config: null, missingKeys };
   }
 
-  const storageBucket = readTrimmed(env, 'VITE_FIREBASE_STORAGE_BUCKET');
-  const messagingSenderId = readTrimmed(
-    env,
-    'VITE_FIREBASE_MESSAGING_SENDER_ID'
-  );
-  const databaseId = readTrimmed(env, 'VITE_FIREBASE_DATABASE_ID');
-
   return {
     missingKeys: [],
     config: {
-      apiKey: readTrimmed(env, 'VITE_FIREBASE_API_KEY'),
-      authDomain: readTrimmed(env, 'VITE_FIREBASE_AUTH_DOMAIN'),
-      projectId: readTrimmed(env, 'VITE_FIREBASE_PROJECT_ID'),
-      appId: readTrimmed(env, 'VITE_FIREBASE_APP_ID'),
+      apiKey,
+      authDomain,
+      projectId,
+      appId,
       ...(storageBucket ? { storageBucket } : {}),
       ...(messagingSenderId ? { messagingSenderId } : {}),
       ...(databaseId ? { databaseId } : {}),
     },
   };
+}
+
+function resolveAuthInstance(app: FirebaseApp): Auth {
+  try {
+    // Prefer IndexedDB/local persistence in normal tabs, gracefully degrading to session/memory
+    // persistence when running inside restricted cross-origin Preview iframes.
+    return initializeAuth(app, {
+      persistence: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        browserSessionPersistence,
+        inMemoryPersistence,
+      ],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
 }
 
 function resolveFirestoreInstance(
@@ -116,6 +151,7 @@ export function getFirebaseClient(): FirebaseClientHandle {
     cachedHandle = {
       configured: false,
       missingKeys,
+      initError: null,
       app: null,
       auth: null,
       db: null,
@@ -124,31 +160,47 @@ export function getFirebaseClient(): FirebaseClientHandle {
     return cachedHandle;
   }
 
-  const app =
-    getApps().length > 0
-      ? getApp()
-      : initializeApp({
-          apiKey: config.apiKey,
-          authDomain: config.authDomain,
-          projectId: config.projectId,
-          appId: config.appId,
-          ...(config.storageBucket ? { storageBucket: config.storageBucket } : {}),
-          ...(config.messagingSenderId
-            ? { messagingSenderId: config.messagingSenderId }
-            : {}),
-        });
+  try {
+    const app =
+      getApps().length > 0
+        ? getApp()
+        : initializeApp({
+            apiKey: config.apiKey,
+            authDomain: config.authDomain,
+            projectId: config.projectId,
+            appId: config.appId,
+            ...(config.storageBucket ? { storageBucket: config.storageBucket } : {}),
+            ...(config.messagingSenderId
+              ? { messagingSenderId: config.messagingSenderId }
+              : {}),
+          });
 
-  const auth = getAuth(app);
-  const db = resolveFirestoreInstance(app, config.databaseId);
+    const auth = resolveAuthInstance(app);
+    const db = resolveFirestoreInstance(app, config.databaseId);
 
-  cachedHandle = {
-    configured: true,
-    missingKeys: [],
-    app,
-    auth,
-    db,
-    projectId: config.projectId,
-  };
-
-  return cachedHandle;
+    cachedHandle = {
+      configured: true,
+      missingKeys: [],
+      initError: null,
+      app,
+      auth,
+      db,
+      projectId: config.projectId,
+    };
+    return cachedHandle;
+  } catch (err) {
+    const initError =
+      err instanceof Error && err.message
+        ? err.message
+        : 'Failed to initialize Firebase Web SDK';
+    return {
+      configured: false,
+      missingKeys: [],
+      initError,
+      app: null,
+      auth: null,
+      db: null,
+      projectId: config.projectId,
+    };
+  }
 }

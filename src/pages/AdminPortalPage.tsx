@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { AdminAccessGate } from '../components/AdminAccessGate';
+import { AdminSeriesCatalogSection } from '../components/AdminSeriesCatalogSection';
 import { AdminAccessLevel, VerifiedAdminProfile } from '../types/adminAuth';
 import { Language } from '../types/drama';
 
@@ -147,10 +148,12 @@ const VerifiedAdminStatusShell: React.FC<{
 
         <div className="rounded-2xl bg-[#160910] border border-[#341623] p-4 text-xs sm:text-sm text-[#D4C5C7] leading-relaxed">
           {isAr
-            ? 'المرحلة الأولى مخصّصة للتحقق من الجلسة وصلاحيات الدخول للقراءة فقط (Read-Only). لا توجد في هذه المرحلة أي عمليات كتابة أو تعديل على قاعدة البيانات أو رفع مسلسلات، ولا يتم تخزين أي صلاحيات إدارية في localStorage أو sessionStorage.'
-            : 'Phase 1 is strictly scoped to read-only session and authorization verification. No database writes, CRUD operations, or series uploads are enabled in this phase, and no admin privileges are stored in localStorage or sessionStorage.'}
+            ? 'بوابة الإدارة في وضع القراءة فقط (Read-Only): تعرض التحقق من الجلسة وكتالوج المسلسلات الإداري (بما فيها سجلات Legacy / Demo المخفية عن الزوار) دون أي عمليات كتابة أو تعديل أو حذف على Firestore، ولا يتم تخزين أي صلاحيات إدارية في localStorage أو sessionStorage.'
+            : 'The Admin Portal is strictly Read-Only: it displays verified session status and the Admin Series Catalog (including Legacy / Demo records hidden from public visitors) with zero Firestore writes, edits, or deletions, and zero admin privilege storage in localStorage or sessionStorage.'}
         </div>
       </div>
+
+      <AdminSeriesCatalogSection lang={lang} profile={profile} />
     </section>
   );
 };

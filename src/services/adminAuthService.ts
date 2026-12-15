@@ -1,6 +1,8 @@
 import {
+  GoogleAuthProvider,
   User,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
 } from 'firebase/auth';
 import { Firestore, doc, getDocFromServer } from 'firebase/firestore';
@@ -300,8 +302,45 @@ export async function verifyAdminSession(
   return verifyAdminSessionWithReader(toAuthUserSnapshot(user), reader);
 }
 
+export interface AuthSignInErrorClassification {
+  cancelled: boolean;
+  errorCode: string | null;
+}
+
+const POPUP_CANCELLED_CODES = new Set([
+  'auth/popup-closed-by-user',
+  'auth/cancelled-popup-request',
+]);
+
 /**
- * Existing-account sign-in ONLY. Never creates accounts and never writes to Firestore.
+ * Classifies Firebase Auth sign-in errors so user popup cancellation does not
+ * surface as a misleading error while real auth failures remain visible.
+ */
+export function classifyAuthSignInError(
+  err: unknown
+): AuthSignInErrorClassification {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
+      ? String((err as { code: string }).code).trim().toLowerCase()
+      : err instanceof Error && err.message === 'FIREBASE_NOT_CONFIGURED'
+        ? 'firebase/not-configured'
+        : 'auth/unknown';
+
+  if (POPUP_CANCELLED_CODES.has(code)) {
+    return {
+      cancelled: true,
+      errorCode: null,
+    };
+  }
+
+  return {
+    cancelled: false,
+    errorCode: code,
+  };
+}
+
+/**
+ * Existing-account Email/Password sign-in ONLY. Never creates accounts and never writes to Firestore.
  */
 export async function signInAdminWithEmail(
   email: string,
@@ -312,6 +351,30 @@ export async function signInAdminWithEmail(
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
   await signInWithEmailAndPassword(client.auth, email.trim(), password);
+}
+
+/**
+ * Google Sign-In via GoogleAuthProvider + signInWithPopup.
+ * Prompts explicit Google account selection. Never creates admin documents and never
+ * grants admin privileges on its own — full Fail Closed Firestore verification still runs
+ * on auth.uid after authentication succeeds.
+ */
+export async function signInAdminWithGoogle(): Promise<void> {
+  const client = getFirebaseClient();
+  if (!client.configured || !client.auth) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  if (typeof window === 'undefined' || typeof window.open !== 'function') {
+    const unsupportedErr = Object.assign(
+      new Error('Popup sign-in is not supported in this browser environment.'),
+      { code: 'auth/operation-not-supported-in-this-environment' }
+    );
+    throw unsupportedErr;
+  }
+
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  await signInWithPopup(client.auth, provider);
 }
 
 export async function signOutAdmin(): Promise<void> {

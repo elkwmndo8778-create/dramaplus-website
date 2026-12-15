@@ -22,6 +22,12 @@ import { PartnershipsPage } from './pages/PartnershipsPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { LegalPage } from './pages/LegalPage';
+import { AdminPortalErrorBoundary } from './components/AdminPortalErrorBoundary';
+import {
+  buildSyncedRouteUrl,
+  resolveExplicitRouteFromLocation,
+  resolveInitialRoute,
+} from './utils/routeResolver';
 
 const AdminPortalPage = lazy(() => import('./pages/AdminPortalPage'));
 
@@ -30,18 +36,6 @@ const ROUTE_STORAGE_KEY = 'drama_plus_route';
 const SERIES_STORAGE_KEY = 'drama_plus_series_id';
 const EPISODE_STORAGE_KEY = 'drama_plus_episode_num';
 const LEGAL_TAB_STORAGE_KEY = 'drama_plus_legal_tab';
-
-// Strictly public routes only — 'admin' is NEVER read from or written to localStorage.
-const PUBLIC_PERSISTABLE_ROUTES: Exclude<PageRoute, 'admin'>[] = [
-  'home',
-  'discover',
-  'details',
-  'watch',
-  'partnerships',
-  'about',
-  'contact',
-  'legal',
-];
 
 function getInitialLanguage(): Language {
   try {
@@ -55,51 +49,19 @@ function getInitialLanguage(): Language {
   return 'ar';
 }
 
-const PATH_TO_ROUTE: Record<string, PageRoute> = {
-  '/': 'home',
-  '/home': 'home',
-  '/discover': 'discover',
-  '/details': 'details',
-  '/watch': 'watch',
-  '/partnerships': 'partnerships',
-  '/about': 'about',
-  '/features': 'about',
-  '/contact': 'contact',
-  '/legal': 'legal',
-  '/privacy': 'legal',
-  '/terms': 'legal',
-  '/admin': 'admin',
-};
-
-const ROUTE_TO_PATH: Record<PageRoute, string> = {
-  home: '/',
-  discover: '/discover',
-  details: '/details',
-  watch: '/watch',
-  partnerships: '/partnerships',
-  about: '/about',
-  contact: '/contact',
-  legal: '/legal',
-  admin: '/admin',
-};
-
 function getInitialRoute(): PageRoute {
+  let saved: string | null = null;
   try {
-    const cleanPath =
-      window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-    if (cleanPath !== '/' && PATH_TO_ROUTE[cleanPath]) {
-      return PATH_TO_ROUTE[cleanPath];
-    }
-    const saved = window.localStorage.getItem(ROUTE_STORAGE_KEY) as
-      | Exclude<PageRoute, 'admin'>
-      | null;
-    if (saved && PUBLIC_PERSISTABLE_ROUTES.includes(saved)) {
-      return saved;
-    }
+    saved = window.localStorage.getItem(ROUTE_STORAGE_KEY);
   } catch {
-    // Ignore storage errors
+    // Ignore storage errors (e.g. restricted Preview iframe storage)
   }
-  return 'home';
+
+  try {
+    return resolveInitialRoute(window.location, saved);
+  } catch {
+    return 'home';
+  }
 }
 
 function getInitialSeriesId(): string {
@@ -185,12 +147,18 @@ export default function App() {
         String(activeEpisodeNumber)
       );
       window.localStorage.setItem(LEGAL_TAB_STORAGE_KEY, legalInitialSection);
-      const targetPath = ROUTE_TO_PATH[currentRoute] || '/';
-      if (window.location.pathname !== targetPath) {
-        window.history.replaceState({ route: currentRoute }, '', targetPath);
+    } catch {
+      // Ignore storage errors (e.g. restricted Preview iframe storage)
+    }
+
+    try {
+      const targetUrl = buildSyncedRouteUrl(currentRoute, window.location);
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (currentUrl !== targetUrl) {
+        window.history.replaceState({ route: currentRoute }, '', targetUrl);
       }
     } catch {
-      // Ignore storage/history errors
+      // Ignore history API restrictions in sandboxed iframes
     }
   }, [
     currentRoute,
@@ -199,18 +167,25 @@ export default function App() {
     legalInitialSection,
   ]);
 
-  // Handle browser back/forward navigation on internal paths
+  // Handle browser back/forward navigation and hash route changes (e.g. #/admin in Preview)
   useEffect(() => {
-    const onPopState = () => {
-      const cleanPath =
-        window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-      const matched = PATH_TO_ROUTE[cleanPath];
+    const syncFromLocation = () => {
+      const matched = resolveExplicitRouteFromLocation(window.location);
       if (matched) {
         setCurrentRoute(matched);
+      } else if (
+        window.location.pathname === '/' &&
+        !window.location.hash
+      ) {
+        setCurrentRoute('home');
       }
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
   }, []);
 
   // Synchronize document title per route and language
@@ -413,18 +388,23 @@ export default function App() {
         )}
 
         {currentRoute === 'admin' && (
-          <Suspense
-            fallback={
-              <div className="max-w-[540px] mx-auto px-4 py-20 text-center text-sm text-[#9E888C]">
-                {isAr ? 'جاري تحميل بوابة الإدارة...' : 'Loading Admin Portal...'}
-              </div>
-            }
+          <AdminPortalErrorBoundary
+            lang={lang}
+            onBackToSite={() => handleNavigate('home')}
           >
-            <AdminPortalPage
-              lang={lang}
-              onBackToSite={() => handleNavigate('home')}
-            />
-          </Suspense>
+            <Suspense
+              fallback={
+                <div className="max-w-[540px] mx-auto px-4 py-20 text-center text-sm text-[#9E888C]">
+                  {isAr ? 'جاري تحميل بوابة الإدارة...' : 'Loading Admin Portal...'}
+                </div>
+              }
+            >
+              <AdminPortalPage
+                lang={lang}
+                onBackToSite={() => handleNavigate('home')}
+              />
+            </Suspense>
+          </AdminPortalErrorBoundary>
         )}
       </main>
 
