@@ -8,7 +8,8 @@ export type PageRoute =
   | 'partnerships'
   | 'about'
   | 'contact'
-  | 'legal';
+  | 'legal'
+  | 'admin';
 
 export type GenreKey =
   | 'all'

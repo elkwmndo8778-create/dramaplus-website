@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Smartphone, X } from 'lucide-react';
 import { GenreKey, Language, PageRoute } from './types/drama';
 import { SAMPLE_CATALOG } from './data/catalog';
@@ -23,13 +23,16 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { LegalPage } from './pages/LegalPage';
 
+const AdminPortalPage = lazy(() => import('./pages/AdminPortalPage'));
+
 const LANG_STORAGE_KEY = 'drama_plus_lang';
 const ROUTE_STORAGE_KEY = 'drama_plus_route';
 const SERIES_STORAGE_KEY = 'drama_plus_series_id';
 const EPISODE_STORAGE_KEY = 'drama_plus_episode_num';
 const LEGAL_TAB_STORAGE_KEY = 'drama_plus_legal_tab';
 
-const VALID_ROUTES: PageRoute[] = [
+// Strictly public routes only — 'admin' is NEVER read from or written to localStorage.
+const PUBLIC_PERSISTABLE_ROUTES: Exclude<PageRoute, 'admin'>[] = [
   'home',
   'discover',
   'details',
@@ -65,6 +68,7 @@ const PATH_TO_ROUTE: Record<string, PageRoute> = {
   '/legal': 'legal',
   '/privacy': 'legal',
   '/terms': 'legal',
+  '/admin': 'admin',
 };
 
 const ROUTE_TO_PATH: Record<PageRoute, string> = {
@@ -76,6 +80,7 @@ const ROUTE_TO_PATH: Record<PageRoute, string> = {
   about: '/about',
   contact: '/contact',
   legal: '/legal',
+  admin: '/admin',
 };
 
 function getInitialRoute(): PageRoute {
@@ -85,8 +90,10 @@ function getInitialRoute(): PageRoute {
     if (cleanPath !== '/' && PATH_TO_ROUTE[cleanPath]) {
       return PATH_TO_ROUTE[cleanPath];
     }
-    const saved = window.localStorage.getItem(ROUTE_STORAGE_KEY) as PageRoute;
-    if (saved && VALID_ROUTES.includes(saved)) {
+    const saved = window.localStorage.getItem(ROUTE_STORAGE_KEY) as
+      | Exclude<PageRoute, 'admin'>
+      | null;
+    if (saved && PUBLIC_PERSISTABLE_ROUTES.includes(saved)) {
       return saved;
     }
   } catch {
@@ -165,10 +172,13 @@ export default function App() {
     }
   }, [lang]);
 
-  // Persist current route, series, episode, legal tab, and sync URL path across page refreshes
+  // Persist public route, series, episode, legal tab, and sync URL path across page refreshes.
+  // Admin route is explicitly excluded from localStorage persistence.
   useEffect(() => {
     try {
-      window.localStorage.setItem(ROUTE_STORAGE_KEY, currentRoute);
+      if (currentRoute !== 'admin') {
+        window.localStorage.setItem(ROUTE_STORAGE_KEY, currentRoute);
+      }
       window.localStorage.setItem(SERIES_STORAGE_KEY, selectedSeriesId);
       window.localStorage.setItem(
         EPISODE_STORAGE_KEY,
@@ -241,6 +251,10 @@ export default function App() {
       legal: {
         en: 'Privacy Policy & Terms of Service | Drama Plus',
         ar: 'سياسة الخصوصية وشروط الاستخدام | Drama Plus',
+      },
+      admin: {
+        en: 'Admin Portal | Drama Plus',
+        ar: 'بوابة الإدارة | Drama Plus',
       },
     };
 
@@ -396,6 +410,21 @@ export default function App() {
 
         {currentRoute === 'legal' && (
           <LegalPage lang={lang} initialSection={legalInitialSection} />
+        )}
+
+        {currentRoute === 'admin' && (
+          <Suspense
+            fallback={
+              <div className="max-w-[540px] mx-auto px-4 py-20 text-center text-sm text-[#9E888C]">
+                {isAr ? 'جاري تحميل بوابة الإدارة...' : 'Loading Admin Portal...'}
+              </div>
+            }
+          >
+            <AdminPortalPage
+              lang={lang}
+              onBackToSite={() => handleNavigate('home')}
+            />
+          </Suspense>
         )}
       </main>
 
