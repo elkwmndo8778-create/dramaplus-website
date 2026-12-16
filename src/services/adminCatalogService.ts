@@ -25,7 +25,11 @@ const ALLOWED_PUBLICATION_STATUSES = new Set<
   Exclude<AdminSeriesPublicationStatus, 'unknown'>
 >(['draft', 'publishing', 'published', 'unpublishing']);
 
-const REQUIRED_MODERN_SERIES_KEYS = [
+/**
+ * Keys strictly required on every valid `/series/{seriesId}` document (including new `draft` docs)
+ * per `firestore.rules` (`isValidSeriesCoreFields` + `isValidSeriesStatusAndCounters` + `allow create`).
+ */
+export const REQUIRED_DRAFT_SERIES_KEYS = [
   'seriesId',
   'title',
   'description',
@@ -34,16 +38,75 @@ const REQUIRED_MODERN_SERIES_KEYS = [
   'isExclusive',
   'isPublished',
   'publicationStatus',
+  'totalEpisodesCount',
+  'publishedEpisodesCount',
+  'publishedToAudienceEpisodesCount',
+  'updatedAtEpochMs',
+] as const;
+
+/**
+ * Additional keys strictly required while a series is in `publishing` state
+ * per `isSeriesRightsReadyForPublish` in `firestore.rules`.
+ */
+export const REQUIRED_PUBLISHING_SERIES_KEYS = [
+  'rightsHolder',
+  'licenseType',
+] as const;
+
+/**
+ * Additional keys strictly required when `publicationStatus === 'published'`
+ * per `isValidSeriesStatusAndCounters` + `isSeriesRightsReadyForPublish` + `isPublishedSeries`.
+ */
+export const REQUIRED_PUBLISHED_SERIES_KEYS = [
   'publicCatalogEligible',
   'rightsExpireAtEpochMs',
-  'publishedEpisodesCount',
-  'totalEpisodesCount',
-  'publishedToAudienceEpisodesCount',
+  'rightsHolder',
+  'licenseType',
+] as const;
+
+/**
+ * Optional descriptive and publishing-lifecycle keys permitted by `isValidSeriesAllowedKeys`,
+ * NOT required on initial `draft` creation (never flagged as missing on valid draft documents).
+ */
+export const OPTIONAL_SERIES_LIFECYCLE_KEYS = [
+  'tagline',
+  'secondaryCategory',
+  'coverKey',
+  'coverImageUrl',
+  'rating',
+  'releaseYear',
+  'cast',
+  'director',
+  'ageRating',
+  'viewsCount',
+  'viewsCountLabel',
+  'lastMutatedEpisodeId',
   'lastPublishedBatchIndex',
   'totalPublishBatches',
-  'updatedAtEpochMs',
   'updatedByUid',
 ] as const;
+
+export type AdminCatalogEmptyStateKind =
+  | 'database_empty'
+  | 'filter_empty'
+  | 'has_items';
+
+/**
+ * Distinguishes an empty Firestore collection (`totalSeries === 0`) from an active filter
+ * returning zero matches (`totalSeries > 0 && filteredCount === 0`).
+ */
+export function resolveAdminCatalogEmptyState(
+  totalSeries: number,
+  filteredCount: number
+): AdminCatalogEmptyStateKind {
+  if (totalSeries <= 0) {
+    return 'database_empty';
+  }
+  if (filteredCount <= 0) {
+    return 'filter_empty';
+  }
+  return 'has_items';
+}
 
 const MAX_EPISODE_UNLOCK_COST_POINTS = 10_000;
 const DEFAULT_CATALOG_READ_TIMEOUT_MS = 12_000;
@@ -395,12 +458,35 @@ export function parseAdminSeriesDocument(
     ? (rawPubStatus as AdminSeriesPublicationStatus)
     : 'unknown';
 
-  const missingModernKeys = REQUIRED_MODERN_SERIES_KEYS.filter(
-    (key) => !Object.prototype.hasOwnProperty.call(data, key) || data[key] === undefined
+  const hasDefinedKey = (key: string) =>
+    Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined;
+
+  const missingDraftKeys = REQUIRED_DRAFT_SERIES_KEYS.filter(
+    (key) => !hasDefinedKey(key)
   );
   const schemaWarnings: string[] = [];
-  if (missingModernKeys.length > 0) {
-    schemaWarnings.push(`MISSING_REQUIRED_KEYS:${missingModernKeys.join(',')}`);
+  if (missingDraftKeys.length > 0) {
+    schemaWarnings.push(`MISSING_REQUIRED_DRAFT_KEYS:${missingDraftKeys.join(',')}`);
+  }
+  if (publicationStatus === 'publishing') {
+    const missingPublishingKeys = REQUIRED_PUBLISHING_SERIES_KEYS.filter(
+      (key) => !hasDefinedKey(key)
+    );
+    if (missingPublishingKeys.length > 0) {
+      schemaWarnings.push(
+        `MISSING_REQUIRED_PUBLISHING_KEYS:${missingPublishingKeys.join(',')}`
+      );
+    }
+  }
+  if (publicationStatus === 'published') {
+    const missingPublishedKeys = REQUIRED_PUBLISHED_SERIES_KEYS.filter(
+      (key) => !hasDefinedKey(key)
+    );
+    if (missingPublishedKeys.length > 0) {
+      schemaWarnings.push(
+        `MISSING_REQUIRED_PUBLISHED_KEYS:${missingPublishedKeys.join(',')}`
+      );
+    }
   }
   if (publicationStatus === 'unknown') {
     schemaWarnings.push('UNKNOWN_PUBLICATION_STATUS');

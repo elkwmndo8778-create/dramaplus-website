@@ -260,8 +260,8 @@ export const AdminAccessGate: React.FC<AdminAccessGateProps> = ({
               </h1>
               <p className="text-xs text-[#9E888C]">
                 {isAr
-                  ? 'المرحلة الأولى — تحقق الجلسة والصلاحيات (قراءة فقط)'
-                  : 'Phase 1 — Read-Only Session & Access Verification'}
+                  ? 'التحقق من المالك الأساسي + كتالوج الإدارة (قراءة فقط)'
+                  : 'Primary Owner Verification + Read-Only Catalog'}
               </p>
             </div>
           </div>

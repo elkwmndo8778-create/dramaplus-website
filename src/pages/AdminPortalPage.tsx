@@ -69,6 +69,11 @@ const VerifiedAdminStatusShell: React.FC<{
               <p className="text-xs sm:text-sm text-[#A9959A]">
                 {ACCESS_LEVEL_LABELS[profile.accessLevel][lang]}
               </p>
+              <p className="text-[11px] text-[#8F7A7E] mt-0.5">
+                {isAr
+                  ? 'التحقق من المالك الأساسي + كتالوج الإدارة (قراءة فقط)'
+                  : 'Primary Owner Verification + Read-Only Catalog'}
+              </p>
             </div>
           </div>
 

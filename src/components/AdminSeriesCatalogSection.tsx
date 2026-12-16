@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   EyeOff,
@@ -12,7 +13,10 @@ import {
   ShieldAlert,
   Unlock,
 } from 'lucide-react';
-import { loadAdminSeriesCatalog } from '../services/adminCatalogService';
+import {
+  loadAdminSeriesCatalog,
+  resolveAdminCatalogEmptyState,
+} from '../services/adminCatalogService';
 import { VerifiedAdminProfile } from '../types/adminAuth';
 import {
   AdminCatalogEpisodeRecord,
@@ -300,13 +304,63 @@ export const AdminSeriesCatalogSection: React.FC<
             })}
           </div>
 
-          {filteredSeries.length === 0 ? (
-            <div className="rounded-2xl bg-[#0B0508] border border-[#241017] p-6 text-center text-sm text-[#9E888C]">
-              {isAr
-                ? 'لا توجد مسلسلات مطابقة لهذا التصنيف في Firestore.'
-                : 'No Firestore series match this filter.'}
-            </div>
-          ) : (
+          {(() => {
+            const emptyStateKind = resolveAdminCatalogEmptyState(
+              outcome.counts.totalSeries,
+              filteredSeries.length
+            );
+            if (emptyStateKind === 'database_empty') {
+              return (
+                <div
+                  data-testid="admin-catalog-empty-db"
+                  className="rounded-2xl bg-[#0B0508] border border-[#1E3B2B] p-6 text-center space-y-2.5"
+                >
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D2818] border border-[#1B4D30] text-xs font-semibold text-[#86EFAC]">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {isAr
+                        ? 'الاتصال بـ Firestore سليم'
+                        : 'Firestore Connected'}
+                    </span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-white">
+                    {isAr
+                      ? 'لا توجد مسلسلات مضافة في قاعدة البيانات حالياً'
+                      : 'No series are currently stored in the database'}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#A9959A] max-w-lg mx-auto leading-relaxed">
+                    {isAr
+                      ? 'تم الاتصال بقاعدة بيانات Firestore بنجاح دون أي خطأ. الكتالوج الإداري في وضع القراءة فقط وجاهز لعرض أول عمل وحلقاته فور إضافته.'
+                      : 'Firestore responded normally with zero errors. The read-only admin catalog is ready to display the first series and its episodes once added.'}
+                  </p>
+                </div>
+              );
+            }
+            if (emptyStateKind === 'filter_empty') {
+              return (
+                <div
+                  data-testid="admin-catalog-empty-filter"
+                  className="rounded-2xl bg-[#0B0508] border border-[#241017] p-6 text-center space-y-3"
+                >
+                  <p className="text-sm text-[#C9B9BC]">
+                    {isAr
+                      ? 'لا توجد مسلسلات مطابقة للفلتر المحدد حالياً.'
+                      : 'No series match the currently selected filter.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFilter('all')}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#1D0D14] hover:bg-[#2C131E] border border-[#421A2A] text-xs font-semibold text-white cursor-pointer"
+                  >
+                    {isAr ? 'عرض جميع المسلسلات' : 'Show All Series'}
+                  </button>
+                </div>
+              );
+            }
+            return null;
+          })()}
+
+          {filteredSeries.length > 0 && (
             <div className="space-y-4">
               {filteredSeries.map((series) => {
                 const pubMeta = PUBLICATION_STATUS_META[series.publicationStatus];
