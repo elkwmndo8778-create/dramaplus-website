@@ -31,26 +31,80 @@ export interface AdminCatalogEpisodeRecord {
   schemaWarnings: string[];
 }
 
+export type AdminLicenseType =
+  | 'original'
+  | 'exclusive_license'
+  | 'non_exclusive_license'
+  | 'creative_commons'
+  | 'public_domain';
+
+export type AdminSeriesRightsLicenseStatus =
+  | 'not_started'
+  | 'active'
+  | 'expired'
+  | 'perpetual'
+  | 'invalid'
+  | 'mismatch';
+
+export type AdminSeriesRightsValidationIssueCode =
+  | 'MISSING_REQUIRED_FIELD'
+  | 'UNEXPECTED_FIELD'
+  | 'INVALID_FIELD_TYPE'
+  | 'INVALID_STRING_LENGTH'
+  | 'INVALID_LICENSE_TYPE'
+  | 'INVALID_EPOCH_TIMESTAMP'
+  | 'EXPIRY_NOT_AFTER_VALID_FROM'
+  | 'INVALID_SHA256_HEX'
+  | 'INVALID_CONTACT_EMAIL'
+  | 'INVALID_VERIFIED_BY_UID'
+  | 'SERIES_ID_MISMATCH'
+  | 'RIGHTS_HOLDER_MISMATCH'
+  | 'LICENSE_TYPE_MISMATCH';
+
+export interface AdminSeriesRightsValidationIssue {
+  code: AdminSeriesRightsValidationIssueCode;
+  field: string;
+  severity: 'error' | 'warning';
+  messageAr: string;
+  messageEn: string;
+}
+
+export interface AdminSeriesRightsValidationResult {
+  isValid: boolean;
+  isSchemaValid: boolean;
+  hasMismatch: boolean;
+  licenseStatus: AdminSeriesRightsLicenseStatus;
+  missingRequiredFields: string[];
+  unexpectedFields: string[];
+  issues: AdminSeriesRightsValidationIssue[];
+  mismatchWarnings: AdminSeriesRightsValidationIssue[];
+  evaluatedAtEpochMs: number;
+}
+
 export interface AdminSeriesRightsRecord {
-  seriesId: string;
-  rightsHolder: string;
-  licenseType: string;
-  contractReferenceNumber: string;
-  contractSummaryAndTerms: string;
-  authorizedRegions: string;
-  licenseValidFromEpochMs: number;
+  seriesId: string | null;
+  rightsHolder: string | null;
+  licenseType: string | null;
+  contractReferenceNumber: string | null;
+  contractSummaryAndTerms: string | null;
+  authorizedRegions: string | null;
+  licenseValidFromEpochMs: number | null;
   licenseExpiresAtEpochMs: number | null;
   contractDocumentSha256: string | null;
   licensorContactEmail: string | null;
   internalNotes: string | null;
-  verifiedByUid: string;
-  updatedAtEpochMs: number;
+  verifiedByUid: string | null;
+  updatedAtEpochMs: number | null;
 }
 
 export type AdminSeriesRightsLoadState =
   | { status: 'restricted_non_primary_owner' }
   | { status: 'missing' }
-  | { status: 'loaded'; record: AdminSeriesRightsRecord }
+  | {
+      status: 'loaded';
+      record: AdminSeriesRightsRecord;
+      validation: AdminSeriesRightsValidationResult;
+    }
   | { status: 'error'; errorCode: string; message: string };
 
 export interface AdminCatalogSeriesRecord {

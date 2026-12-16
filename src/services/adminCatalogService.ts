@@ -11,9 +11,13 @@ import {
   AdminCatalogEpisodeRecord,
   AdminCatalogLoadOutcome,
   AdminCatalogSeriesRecord,
+  AdminLicenseType,
   AdminSeriesPublicationStatus,
+  AdminSeriesRightsLicenseStatus,
   AdminSeriesRightsLoadState,
   AdminSeriesRightsRecord,
+  AdminSeriesRightsValidationIssue,
+  AdminSeriesRightsValidationResult,
   EpisodeLockMetadataStatus,
 } from '../types/adminCatalog';
 
@@ -24,6 +28,59 @@ export const LEGACY_DEMO_EPISODE_ID = 'series_crimson_shadow_ep_5_3846';
 const ALLOWED_PUBLICATION_STATUSES = new Set<
   Exclude<AdminSeriesPublicationStatus, 'unknown'>
 >(['draft', 'publishing', 'published', 'unpublishing']);
+
+/**
+ * Exact license types enforced by `isValidLicenseType` in `firestore.rules`
+ * and `ALLOWED_LICENSE_TYPES` in Android `FirebaseCloudManager`.
+ */
+export const ALLOWED_LICENSE_TYPES = [
+  'original',
+  'exclusive_license',
+  'non_exclusive_license',
+  'creative_commons',
+  'public_domain',
+] as const satisfies readonly AdminLicenseType[];
+
+const ALLOWED_LICENSE_TYPE_SET = new Set<string>(ALLOWED_LICENSE_TYPES);
+
+/**
+ * 9 keys strictly required by `isValidSeriesRightsSchema` in `firestore.rules`
+ * and `validateSeriesRightsDocAgainstRules` in Android `FirebaseCloudManager`.
+ */
+export const REQUIRED_SERIES_RIGHTS_KEYS = [
+  'seriesId',
+  'rightsHolder',
+  'licenseType',
+  'contractReferenceNumber',
+  'contractSummaryAndTerms',
+  'authorizedRegions',
+  'licenseValidFromEpochMs',
+  'verifiedByUid',
+  'updatedAtEpochMs',
+] as const;
+
+/**
+ * 4 optional keys permitted by `isValidSeriesRightsSchema` in `firestore.rules`.
+ * Absence (`undefined` or `null`) is valid and never treated as an error.
+ */
+export const OPTIONAL_SERIES_RIGHTS_KEYS = [
+  'licenseExpiresAtEpochMs',
+  'contractDocumentSha256',
+  'licensorContactEmail',
+  'internalNotes',
+] as const;
+
+export const ALLOWED_SERIES_RIGHTS_KEYS = [
+  ...REQUIRED_SERIES_RIGHTS_KEYS,
+  ...OPTIONAL_SERIES_RIGHTS_KEYS,
+] as const;
+
+const ALLOWED_SERIES_RIGHTS_KEY_SET = new Set<string>(ALLOWED_SERIES_RIGHTS_KEYS);
+const SHA256_HEX_REGEX = /^[a-fA-F0-9]{64}$/;
+
+export function isValidLicenseType(value: unknown): value is AdminLicenseType {
+  return typeof value === 'string' && ALLOWED_LICENSE_TYPE_SET.has(value);
+}
 
 /**
  * Keys strictly required on every valid `/series/{seriesId}` document (including new `draft` docs)
@@ -418,18 +475,28 @@ export function parseAdminEpisodeDocument(
   };
 }
 
+export interface AdminSeriesRightsParentParity {
+  rightsHolder?: string | null;
+  licenseType?: string | null;
+  publicationStatus?: AdminSeriesPublicationStatus;
+}
+
+/**
+ * Strictly READ-ONLY parser for `/series_rights/{seriesId}` preserving all 13 fields.
+ * Never fabricates missing optional or required values; absent/non-conforming fields resolve to `null`.
+ */
 export function parseAdminSeriesRightsDocument(
-  seriesId: string,
+  _seriesId: string,
   data: Record<string, unknown>
 ): AdminSeriesRightsRecord {
   return {
-    seriesId: readTrimmedString(data.seriesId) || seriesId.trim(),
-    rightsHolder: readTrimmedString(data.rightsHolder),
-    licenseType: readTrimmedString(data.licenseType),
-    contractReferenceNumber: readTrimmedString(data.contractReferenceNumber),
-    contractSummaryAndTerms: readTrimmedString(data.contractSummaryAndTerms),
-    authorizedRegions: readTrimmedString(data.authorizedRegions),
-    licenseValidFromEpochMs: readExactInt(data.licenseValidFromEpochMs) ?? 0,
+    seriesId: readOptionalTrimmedString(data.seriesId),
+    rightsHolder: readOptionalTrimmedString(data.rightsHolder),
+    licenseType: readOptionalTrimmedString(data.licenseType),
+    contractReferenceNumber: readOptionalTrimmedString(data.contractReferenceNumber),
+    contractSummaryAndTerms: readOptionalTrimmedString(data.contractSummaryAndTerms),
+    authorizedRegions: readOptionalTrimmedString(data.authorizedRegions),
+    licenseValidFromEpochMs: readExactInt(data.licenseValidFromEpochMs),
     licenseExpiresAtEpochMs:
       data.licenseExpiresAtEpochMs === null || data.licenseExpiresAtEpochMs === undefined
         ? null
@@ -437,8 +504,399 @@ export function parseAdminSeriesRightsDocument(
     contractDocumentSha256: readOptionalTrimmedString(data.contractDocumentSha256),
     licensorContactEmail: readOptionalTrimmedString(data.licensorContactEmail),
     internalNotes: readOptionalTrimmedString(data.internalNotes),
-    verifiedByUid: readTrimmedString(data.verifiedByUid),
-    updatedAtEpochMs: readExactInt(data.updatedAtEpochMs) ?? 0,
+    verifiedByUid: readOptionalTrimmedString(data.verifiedByUid),
+    updatedAtEpochMs: readExactInt(data.updatedAtEpochMs),
+  };
+}
+
+/**
+ * Validates a `/series_rights/{seriesId}` document against `isValidSeriesRightsSchema`
+ * in `firestore.rules` (lines 660–685) and Android `validateSeriesRightsDocAgainstRules`,
+ * compares parity with parent `/series/{seriesId}` (`seriesId`, `rightsHolder`, `licenseType`),
+ * and classifies the license status into one of 6 states:
+ * `not_started` | `active` | `expired` | `perpetual` | `invalid` | `mismatch`.
+ *
+ * Strictly READ-ONLY: performs zero auto-correction or mutation of Firestore data.
+ */
+export function validateAdminSeriesRightsDocument(
+  parentSeriesId: string,
+  data: Record<string, unknown>,
+  parentParity?: AdminSeriesRightsParentParity,
+  nowEpochMs = Date.now()
+): AdminSeriesRightsValidationResult {
+  const cleanParentSeriesId = parentSeriesId.trim();
+  const issues: AdminSeriesRightsValidationIssue[] = [];
+  const mismatchWarnings: AdminSeriesRightsValidationIssue[] = [];
+  const missingRequiredFields: string[] = [];
+  const unexpectedFields: string[] = [];
+
+  const hasNonNullKey = (key: string): boolean =>
+    Object.prototype.hasOwnProperty.call(data, key) &&
+    data[key] !== undefined &&
+    data[key] !== null;
+
+  // 1. Required keys presence (9 required keys in firestore.rules)
+  for (const key of REQUIRED_SERIES_RIGHTS_KEYS) {
+    if (!hasNonNullKey(key)) {
+      missingRequiredFields.push(key);
+      issues.push({
+        code: 'MISSING_REQUIRED_FIELD',
+        field: key,
+        severity: 'error',
+        messageAr: `الحقل الإلزامي (${key}) مفقود في وثيقة الحقوق.`,
+        messageEn: `Required field (${key}) is missing from series_rights document.`,
+      });
+    }
+  }
+
+  // 2. Unexpected keys check (13 allowed keys in firestore.rules)
+  for (const key of Object.keys(data)) {
+    if (!ALLOWED_SERIES_RIGHTS_KEY_SET.has(key)) {
+      unexpectedFields.push(key);
+      issues.push({
+        code: 'UNEXPECTED_FIELD',
+        field: key,
+        severity: 'error',
+        messageAr: `الحقل (${key}) غير مسموح به ضمن مخطط series_rights المعتمد.`,
+        messageEn: `Field (${key}) is not permitted by the approved series_rights schema.`,
+      });
+    }
+  }
+
+  // 3. seriesId validation + parent match
+  let hasSeriesIdMismatch = false;
+  if (hasNonNullKey('seriesId')) {
+    const rawSeriesId = data.seriesId;
+    if (typeof rawSeriesId !== 'string') {
+      issues.push({
+        code: 'INVALID_FIELD_TYPE',
+        field: 'seriesId',
+        severity: 'error',
+        messageAr: 'حقل seriesId يجب أن يكون نصاً.',
+        messageEn: 'Field seriesId must be a string.',
+      });
+    } else if (rawSeriesId.trim().length < 1 || rawSeriesId.length > 128) {
+      issues.push({
+        code: 'INVALID_STRING_LENGTH',
+        field: 'seriesId',
+        severity: 'error',
+        messageAr: 'حقل seriesId يجب أن يكون بين 1 و 128 حرفاً.',
+        messageEn: 'Field seriesId must be between 1 and 128 characters.',
+      });
+    } else if (rawSeriesId !== cleanParentSeriesId) {
+      hasSeriesIdMismatch = true;
+      mismatchWarnings.push({
+        code: 'SERIES_ID_MISMATCH',
+        field: 'seriesId',
+        severity: 'error',
+        messageAr: `عدم تطابق seriesId: القيمة في وثيقة الحقوق (${rawSeriesId}) تختلف عن المسلسل الأب (${cleanParentSeriesId}).`,
+        messageEn: `seriesId mismatch: rights document (${rawSeriesId}) does not match parent series (${cleanParentSeriesId}).`,
+      });
+    }
+  }
+
+  // 4. rightsHolder (string 1..160)
+  let validRightsHolder: string | null = null;
+  if (hasNonNullKey('rightsHolder')) {
+    const rawHolder = data.rightsHolder;
+    if (typeof rawHolder !== 'string') {
+      issues.push({
+        code: 'INVALID_FIELD_TYPE',
+        field: 'rightsHolder',
+        severity: 'error',
+        messageAr: 'حقل rightsHolder يجب أن يكون نصاً.',
+        messageEn: 'Field rightsHolder must be a string.',
+      });
+    } else if (rawHolder.trim().length < 1 || rawHolder.length > 160) {
+      issues.push({
+        code: 'INVALID_STRING_LENGTH',
+        field: 'rightsHolder',
+        severity: 'error',
+        messageAr: 'حقل rightsHolder يجب أن يكون بين 1 و 160 حرفاً.',
+        messageEn: 'Field rightsHolder must be between 1 and 160 characters.',
+      });
+    } else {
+      validRightsHolder = rawHolder;
+    }
+  }
+
+  // 5. licenseType (allowed 5 enum values)
+  let validLicenseType: AdminLicenseType | null = null;
+  if (hasNonNullKey('licenseType')) {
+    const rawLic = data.licenseType;
+    if (typeof rawLic !== 'string') {
+      issues.push({
+        code: 'INVALID_FIELD_TYPE',
+        field: 'licenseType',
+        severity: 'error',
+        messageAr: 'حقل licenseType يجب أن يكون نصاً.',
+        messageEn: 'Field licenseType must be a string.',
+      });
+    } else if (!isValidLicenseType(rawLic)) {
+      issues.push({
+        code: 'INVALID_LICENSE_TYPE',
+        field: 'licenseType',
+        severity: 'error',
+        messageAr: `قيمة licenseType غير معتمدة (${rawLic}). القيم المسموحة: ${ALLOWED_LICENSE_TYPES.join(', ')}.`,
+        messageEn: `Unsupported licenseType value (${rawLic}). Allowed values: ${ALLOWED_LICENSE_TYPES.join(', ')}.`,
+      });
+    } else {
+      validLicenseType = rawLic;
+    }
+  }
+
+  // 6. contractReferenceNumber (string 1..120)
+  if (hasNonNullKey('contractReferenceNumber')) {
+    const rawRef = data.contractReferenceNumber;
+    if (typeof rawRef !== 'string') {
+      issues.push({
+        code: 'INVALID_FIELD_TYPE',
+        field: 'contractReferenceNumber',
+        severity: 'error',
+        messageAr: 'حقل contractReferenceNumber يجب أن يكون نصاً.',
+        messageEn: 'Field contractReferenceNumber must be a string.',
+      });
+    } else if (rawRef.trim().length < 1 || rawRef.length > 120) {
+      issues.push({
+        code: 'INVALID_STRING_LENGTH',
+        field: 'contractReferenceNumber',
+        severity: 'error',
+        messageAr: 'حقل contractReferenceNumber يجب أن يكون بين 1 و 120 حرفاً.',
+        messageEn: 'Field contractReferenceNumber must be between 1 and 120 characters.',
+      });
+    }
+  }
+
+  // 7. contractSummaryAndTerms (string 10..5000)
+  if (hasNonNullKey('contractSummaryAndTerms')) {
+    const rawSummary = data.contractSummaryAndTerms;
+    if (typeof rawSummary !== 'string') {
+      issues.push({
+        code: 'INVALID_FIELD_TYPE',
+        field: 'contractSummaryAndTerms',
+        severity: 'error',
+        messageAr: 'حقل contractSummaryAndTerms يجب أن يكون نصاً.',
+        messageEn: 'Field contractSummaryAndTerms must be a string.',
+      });
+    } else if (rawSummary.trim().length < 10 || rawSummary.length > 5000) {
+      issues.push({
+        code: 'INVALID_STRING_LENGTH',
+        field: 'contractSummaryAndTerms',
+        severity: 'error',
+        messageAr: 'حقل contractSummaryAndTerms يجب أن يكون بين 10 و 5000 حرف.',
+        messageEn: 'Field contractSummaryAndTerms must be between 10 and 5000 characters.',
+      });
+    }
+  }
+
+  // 8. authorizedRegions (string 1..120)
+  if (hasNonNullKey('authorizedRegions')) {
+    const rawRegions = data.authorizedRegions;
+    if (typeof rawRegions !== 'string') {
+      issues.push({
+        code: 'INVALID_FIELD_TYPE',
+        field: 'authorizedRegions',
+        severity: 'error',
+        messageAr: 'حقل authorizedRegions يجب أن يكون نصاً.',
+        messageEn: 'Field authorizedRegions must be a string.',
+      });
+    } else if (rawRegions.trim().length < 1 || rawRegions.length > 120) {
+      issues.push({
+        code: 'INVALID_STRING_LENGTH',
+        field: 'authorizedRegions',
+        severity: 'error',
+        messageAr: 'حقل authorizedRegions يجب أن يكون بين 1 و 120 حرفاً.',
+        messageEn: 'Field authorizedRegions must be between 1 and 120 characters.',
+      });
+    }
+  }
+
+  // 9. licenseValidFromEpochMs (int >= 0)
+  let validFromEpochMs: number | null = null;
+  if (hasNonNullKey('licenseValidFromEpochMs')) {
+    const parsedValidFrom = readExactInt(data.licenseValidFromEpochMs);
+    if (parsedValidFrom === null || parsedValidFrom < 0) {
+      issues.push({
+        code: 'INVALID_EPOCH_TIMESTAMP',
+        field: 'licenseValidFromEpochMs',
+        severity: 'error',
+        messageAr: 'حقل licenseValidFromEpochMs يجب أن يكون طابعاً زمنياً صحيحاً غير سالب (Epoch ms).',
+        messageEn: 'Field licenseValidFromEpochMs must be a non-negative integer Epoch timestamp (ms).',
+      });
+    } else {
+      validFromEpochMs = parsedValidFrom;
+    }
+  }
+
+  // 10. licenseExpiresAtEpochMs (optional: null/undefined = perpetual; otherwise int > licenseValidFromEpochMs)
+  let validExpiresAtEpochMs: number | null = null;
+  if (hasNonNullKey('licenseExpiresAtEpochMs')) {
+    const parsedExpiresAt = readExactInt(data.licenseExpiresAtEpochMs);
+    if (parsedExpiresAt === null || parsedExpiresAt < 0) {
+      issues.push({
+        code: 'INVALID_EPOCH_TIMESTAMP',
+        field: 'licenseExpiresAtEpochMs',
+        severity: 'error',
+        messageAr: 'حقل licenseExpiresAtEpochMs يجب أن يكون طابعاً زمنياً صحيحاً غير سالب أو فارغاً (null).',
+        messageEn: 'Field licenseExpiresAtEpochMs must be a non-negative integer Epoch timestamp (ms) or null.',
+      });
+    } else if (validFromEpochMs !== null && parsedExpiresAt <= validFromEpochMs) {
+      issues.push({
+        code: 'EXPIRY_NOT_AFTER_VALID_FROM',
+        field: 'licenseExpiresAtEpochMs',
+        severity: 'error',
+        messageAr: `تاريخ انتهاء الترخيص (${parsedExpiresAt}) يجب أن يكون بعد تاريخ بداية السريان (${validFromEpochMs}).`,
+        messageEn: `License expiry (${parsedExpiresAt}) must be strictly after licenseValidFromEpochMs (${validFromEpochMs}).`,
+      });
+    } else {
+      validExpiresAtEpochMs = parsedExpiresAt;
+    }
+  }
+
+  // 11. contractDocumentSha256 (optional: null/undefined or 64-char hex)
+  if (hasNonNullKey('contractDocumentSha256')) {
+    const rawSha = data.contractDocumentSha256;
+    if (typeof rawSha !== 'string' || !SHA256_HEX_REGEX.test(rawSha)) {
+      issues.push({
+        code: 'INVALID_SHA256_HEX',
+        field: 'contractDocumentSha256',
+        severity: 'error',
+        messageAr: 'حقل contractDocumentSha256 يجب أن يكون بصمة SHA-256 سداسية عشرية من 64 حرفاً.',
+        messageEn: 'Field contractDocumentSha256 must be a 64-character hexadecimal SHA-256 digest.',
+      });
+    }
+  }
+
+  // 12. licensorContactEmail (optional: null/undefined or string 3..254)
+  if (hasNonNullKey('licensorContactEmail')) {
+    const rawEmail = data.licensorContactEmail;
+    if (typeof rawEmail !== 'string' || rawEmail.trim().length < 3 || rawEmail.length > 254) {
+      issues.push({
+        code: 'INVALID_CONTACT_EMAIL',
+        field: 'licensorContactEmail',
+        severity: 'error',
+        messageAr: 'حقل licensorContactEmail يجب أن يكون نصاً بين 3 و 254 حرفاً.',
+        messageEn: 'Field licensorContactEmail must be a string between 3 and 254 characters.',
+      });
+    }
+  }
+
+  // 13. internalNotes (optional: null/undefined or string <= 1000)
+  if (hasNonNullKey('internalNotes')) {
+    const rawNotes = data.internalNotes;
+    if (typeof rawNotes !== 'string') {
+      issues.push({
+        code: 'INVALID_FIELD_TYPE',
+        field: 'internalNotes',
+        severity: 'error',
+        messageAr: 'حقل internalNotes يجب أن يكون نصاً.',
+        messageEn: 'Field internalNotes must be a string.',
+      });
+    } else if (rawNotes.length > 1000) {
+      issues.push({
+        code: 'INVALID_STRING_LENGTH',
+        field: 'internalNotes',
+        severity: 'error',
+        messageAr: 'حقل internalNotes يجب ألا يتجاوز 1000 حرف.',
+        messageEn: 'Field internalNotes must not exceed 1000 characters.',
+      });
+    }
+  }
+
+  // 14. verifiedByUid (non-empty string)
+  if (hasNonNullKey('verifiedByUid')) {
+    const rawUid = data.verifiedByUid;
+    if (typeof rawUid !== 'string' || rawUid.trim().length < 1 || rawUid.length > 128) {
+      issues.push({
+        code: 'INVALID_VERIFIED_BY_UID',
+        field: 'verifiedByUid',
+        severity: 'error',
+        messageAr: 'حقل verifiedByUid يجب أن يكون معرف مستخدم غير فارغ (1 إلى 128 حرفاً).',
+        messageEn: 'Field verifiedByUid must be a non-empty user ID string (1 to 128 characters).',
+      });
+    }
+  }
+
+  // 15. updatedAtEpochMs (int >= 0)
+  if (hasNonNullKey('updatedAtEpochMs')) {
+    const parsedUpdatedAt = readExactInt(data.updatedAtEpochMs);
+    if (parsedUpdatedAt === null || parsedUpdatedAt < 0) {
+      issues.push({
+        code: 'INVALID_EPOCH_TIMESTAMP',
+        field: 'updatedAtEpochMs',
+        severity: 'error',
+        messageAr: 'حقل updatedAtEpochMs يجب أن يكون طابعاً زمنياً صحيحاً غير سالب (Epoch ms).',
+        messageEn: 'Field updatedAtEpochMs must be a non-negative integer Epoch timestamp (ms).',
+      });
+    }
+  }
+
+  // 16. Parent series parity comparison (rightsHolder & licenseType)
+  const parentHolder = readOptionalTrimmedString(parentParity?.rightsHolder);
+  const parentLicType = readOptionalTrimmedString(parentParity?.licenseType);
+  const requireParentParity =
+    parentParity?.publicationStatus === 'publishing' ||
+    parentParity?.publicationStatus === 'published';
+
+  if (
+    validRightsHolder !== null &&
+    (parentHolder !== null || requireParentParity) &&
+    (parentHolder ?? '') !== validRightsHolder
+  ) {
+    mismatchWarnings.push({
+      code: 'RIGHTS_HOLDER_MISMATCH',
+      field: 'rightsHolder',
+      severity: 'warning',
+      messageAr: `عدم تطابق rightsHolder بين وثيقة الحقوق (${validRightsHolder}) ووثيقة المسلسل الأب (${parentHolder ?? 'غير محدد'}).`,
+      messageEn: `rightsHolder mismatch between series_rights (${validRightsHolder}) and parent series (${parentHolder ?? 'not set'}).`,
+    });
+  }
+
+  if (
+    validLicenseType !== null &&
+    (parentLicType !== null || requireParentParity) &&
+    (parentLicType ?? '') !== validLicenseType
+  ) {
+    mismatchWarnings.push({
+      code: 'LICENSE_TYPE_MISMATCH',
+      field: 'licenseType',
+      severity: 'warning',
+      messageAr: `عدم تطابق licenseType بين وثيقة الحقوق (${validLicenseType}) ووثيقة المسلسل الأب (${parentLicType ?? 'غير محدد'}).`,
+      messageEn: `licenseType mismatch between series_rights (${validLicenseType}) and parent series (${parentLicType ?? 'not set'}).`,
+    });
+  }
+
+  // 17. License status classification
+  const isSchemaValid = issues.length === 0 && !hasSeriesIdMismatch;
+  const hasMismatch = mismatchWarnings.length > 0;
+  let licenseStatus: AdminSeriesRightsLicenseStatus;
+
+  if (issues.length > 0) {
+    licenseStatus = 'invalid';
+  } else if (hasMismatch) {
+    licenseStatus = 'mismatch';
+  } else if (validFromEpochMs === null) {
+    licenseStatus = 'invalid';
+  } else if (nowEpochMs < validFromEpochMs) {
+    licenseStatus = 'not_started';
+  } else if (validExpiresAtEpochMs === null) {
+    licenseStatus = 'perpetual';
+  } else if (nowEpochMs >= validExpiresAtEpochMs) {
+    licenseStatus = 'expired';
+  } else {
+    licenseStatus = 'active';
+  }
+
+  return {
+    isValid: isSchemaValid && !hasMismatch,
+    isSchemaValid,
+    hasMismatch,
+    licenseStatus,
+    missingRequiredFields,
+    unexpectedFields,
+    issues,
+    mismatchWarnings,
+    evaluatedAtEpochMs: nowEpochMs,
   };
 }
 
@@ -611,7 +1069,8 @@ function isAuthorizedAdminProfile(
  */
 export async function loadAdminSeriesCatalogWithReader(
   profile: VerifiedAdminProfile | null | undefined,
-  reader: AdminCatalogReader
+  reader: AdminCatalogReader,
+  nowEpochMs = Date.now()
 ): Promise<AdminCatalogLoadOutcome> {
   if (!isAuthorizedAdminProfile(profile)) {
     return {
@@ -650,45 +1109,70 @@ export async function loadAdminSeriesCatalogWithReader(
   const parsedSeriesList = await Promise.all(
     rawSeriesDocs.map(async (rawSeries) => {
       const seriesId = rawSeries.id.trim();
+      const rawPubStatus = readTrimmedString(rawSeries.data.publicationStatus);
+      const parentPublicationStatus: AdminSeriesPublicationStatus =
+        ALLOWED_PUBLICATION_STATUSES.has(
+          rawPubStatus as Exclude<AdminSeriesPublicationStatus, 'unknown'>
+        )
+          ? (rawPubStatus as AdminSeriesPublicationStatus)
+          : 'unknown';
+      const parentParity: AdminSeriesRightsParentParity = {
+        rightsHolder: readOptionalTrimmedString(rawSeries.data.rightsHolder),
+        licenseType: readOptionalTrimmedString(rawSeries.data.licenseType),
+        publicationStatus: parentPublicationStatus,
+      };
 
-      let episodes: AdminCatalogEpisodeRecord[] = [];
-      let episodesLoadError: string | null = null;
-      try {
-        const rawEpisodes = await reader.listEpisodes(seriesId);
-        episodes = rawEpisodes
-          .map((epDoc) => parseAdminEpisodeDocument(seriesId, epDoc.id, epDoc.data))
-          .sort((a, b) => {
-            if (a.episodeNumber !== b.episodeNumber) {
-              return a.episodeNumber - b.episodeNumber;
-            }
-            return a.episodeId.localeCompare(b.episodeId);
+      const episodesPromise = Promise.resolve()
+        .then(() => reader.listEpisodes(seriesId))
+        .then((rawEpisodes) => ({
+          episodes: rawEpisodes
+            .map((epDoc) => parseAdminEpisodeDocument(seriesId, epDoc.id, epDoc.data))
+            .sort((a, b) => {
+              if (a.episodeNumber !== b.episodeNumber) {
+                return a.episodeNumber - b.episodeNumber;
+              }
+              return a.episodeId.localeCompare(b.episodeId);
+            }),
+          episodesLoadError: null as string | null,
+        }))
+        .catch((epErr) => ({
+          episodes: [] as AdminCatalogEpisodeRecord[],
+          episodesLoadError: extractErrorMessage(epErr),
+        }));
+
+      const rightsPromise: Promise<AdminSeriesRightsLoadState> = profile.isPrimaryOwner
+        ? Promise.resolve()
+            .then(() => reader.getSeriesRights(seriesId))
+            .then((rightsSnap): AdminSeriesRightsLoadState => {
+              if (!rightsSnap.exists || !rightsSnap.data) {
+                return { status: 'missing' };
+              }
+              const record = parseAdminSeriesRightsDocument(seriesId, rightsSnap.data);
+              const validation = validateAdminSeriesRightsDocument(
+                seriesId,
+                rightsSnap.data,
+                parentParity,
+                nowEpochMs
+              );
+              return {
+                status: 'loaded',
+                record,
+                validation,
+              };
+            })
+            .catch((rightsErr): AdminSeriesRightsLoadState => ({
+              status: 'error',
+              errorCode: extractErrorCode(rightsErr) || 'rights-read-error',
+              message: extractErrorMessage(rightsErr),
+            }))
+        : Promise.resolve<AdminSeriesRightsLoadState>({
+            status: 'restricted_non_primary_owner',
           });
-      } catch (epErr) {
-        episodesLoadError = extractErrorMessage(epErr);
-      }
 
-      let rights: AdminSeriesRightsLoadState;
-      if (profile.isPrimaryOwner) {
-        try {
-          const rightsSnap = await reader.getSeriesRights(seriesId);
-          if (!rightsSnap.exists || !rightsSnap.data) {
-            rights = { status: 'missing' };
-          } else {
-            rights = {
-              status: 'loaded',
-              record: parseAdminSeriesRightsDocument(seriesId, rightsSnap.data),
-            };
-          }
-        } catch (rightsErr) {
-          rights = {
-            status: 'error',
-            errorCode: extractErrorCode(rightsErr) || 'rights-read-error',
-            message: extractErrorMessage(rightsErr),
-          };
-        }
-      } else {
-        rights = { status: 'restricted_non_primary_owner' };
-      }
+      const [{ episodes, episodesLoadError }, rights] = await Promise.all([
+        episodesPromise,
+        rightsPromise,
+      ]);
 
       return parseAdminSeriesDocument(
         seriesId,

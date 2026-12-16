@@ -4,13 +4,16 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   EyeOff,
   Film,
   FileCheck2,
+  Infinity as InfinityIcon,
   Loader2,
   Lock,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   Unlock,
 } from 'lucide-react';
 import {
@@ -23,6 +26,8 @@ import {
   AdminCatalogLoadOutcome,
   AdminCatalogSeriesRecord,
   AdminSeriesPublicationStatus,
+  AdminSeriesRightsLicenseStatus,
+  AdminSeriesRightsLoadState,
 } from '../types/adminCatalog';
 import { Language } from '../types/drama';
 
@@ -66,6 +71,62 @@ const PUBLICATION_STATUS_META: Record<
   },
 };
 
+export const RIGHTS_LICENSE_STATUS_META: Record<
+  AdminSeriesRightsLicenseStatus,
+  { ar: string; en: string; className: string }
+> = {
+  active: {
+    ar: 'ساري',
+    en: 'Active',
+    className: 'bg-[#0D2818] text-[#86EFAC] border-[#1B4D30]',
+  },
+  perpetual: {
+    ar: 'دائم بلا تاريخ انتهاء',
+    en: 'Perpetual (No Expiry)',
+    className: 'bg-[#0B2924] text-[#5EEAD4] border-[#17554B]',
+  },
+  not_started: {
+    ar: 'لم يبدأ بعد',
+    en: 'Not Started',
+    className: 'bg-[#101F38] text-[#93C5FD] border-[#214073]',
+  },
+  expired: {
+    ar: 'منتهي',
+    en: 'Expired',
+    className: 'bg-[#2E0B13] text-[#FCA5A5] border-[#6E1A2E]',
+  },
+  mismatch: {
+    ar: 'بيانات غير متطابقة',
+    en: 'Data Mismatch',
+    className: 'bg-[#2B1F0A] text-[#FCD34D] border-[#6E4412]',
+  },
+  invalid: {
+    ar: 'بيانات غير صالحة',
+    en: 'Invalid Data',
+    className: 'bg-[#350A14] text-[#FDA4AF] border-[#881337]',
+  },
+};
+
+const LICENSE_TYPE_LABELS: Record<string, { ar: string; en: string }> = {
+  original: { ar: 'إنتاج أصلي (original)', en: 'Original (original)' },
+  exclusive_license: {
+    ar: 'ترخيص حصري (exclusive_license)',
+    en: 'Exclusive License (exclusive_license)',
+  },
+  non_exclusive_license: {
+    ar: 'ترخيص غير حصري (non_exclusive_license)',
+    en: 'Non-Exclusive License (non_exclusive_license)',
+  },
+  creative_commons: {
+    ar: 'المشاع الإبداعي (creative_commons)',
+    en: 'Creative Commons (creative_commons)',
+  },
+  public_domain: {
+    ar: 'الملكية العامة (public_domain)',
+    en: 'Public Domain (public_domain)',
+  },
+};
+
 function formatEpochMs(epochMs: number | null, isAr: boolean): string {
   if (epochMs === null) {
     return isAr ? 'دائم (بلا تاريخ انتهاء)' : 'Perpetual (No expiry)';
@@ -73,8 +134,8 @@ function formatEpochMs(epochMs: number | null, isAr: boolean): string {
   if (epochMs === PERPETUAL_RIGHTS_EXPIRY_EPOCH_MS) {
     return isAr ? 'دائم (Perpetual)' : 'Perpetual';
   }
-  if (!epochMs || epochMs <= 0) {
-    return '—';
+  if (epochMs < 0) {
+    return String(epochMs);
   }
   try {
     return new Intl.DateTimeFormat(isAr ? 'ar-KW' : 'en-US', {
@@ -88,6 +149,397 @@ function formatEpochMs(epochMs: number | null, isAr: boolean): string {
     return String(epochMs);
   }
 }
+
+function formatRequiredEpochMs(epochMs: number | null, isAr: boolean): string {
+  if (epochMs === null) {
+    return isAr ? 'غير متوفر (حقل إلزامي مفقود)' : 'Not provided (required field missing)';
+  }
+  return formatEpochMs(epochMs, isAr);
+}
+
+function renderLicenseStatusIcon(status: AdminSeriesRightsLicenseStatus) {
+  switch (status) {
+    case 'active':
+      return <ShieldCheck className="w-3 h-3 shrink-0" />;
+    case 'perpetual':
+      return <InfinityIcon className="w-3 h-3 shrink-0" />;
+    case 'not_started':
+      return <Clock className="w-3 h-3 shrink-0" />;
+    case 'expired':
+    case 'invalid':
+      return <ShieldAlert className="w-3 h-3 shrink-0" />;
+    case 'mismatch':
+      return <AlertTriangle className="w-3 h-3 shrink-0" />;
+  }
+}
+
+export interface AdminSeriesRightsPanelProps {
+  seriesId: string;
+  rights: AdminSeriesRightsLoadState;
+  profile: VerifiedAdminProfile;
+  lang: Language;
+}
+
+export const AdminSeriesRightsPanel: React.FC<AdminSeriesRightsPanelProps> = ({
+  seriesId,
+  rights,
+  profile,
+  lang,
+}) => {
+  const isAr = lang === 'ar';
+  const notProvidedLabel = isAr ? 'غير متوفر' : 'Not provided';
+  const missingRequiredLabel = isAr ? 'مفقود (إلزامي)' : 'Missing (Required)';
+
+  return (
+    <div
+      data-testid={`series-rights-panel-${seriesId}`}
+      className="rounded-xl bg-[#12080D] border border-[#28131D] p-3.5 sm:p-4 space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#E5D4D7]">
+          <FileCheck2 className="w-4 h-4 text-[#F87171] shrink-0" />
+          <span>
+            {isAr
+              ? `وثيقة الحقوق (series_rights/${seriesId})`
+              : `Series Rights (series_rights/${seriesId})`}
+          </span>
+        </div>
+
+        {rights.status === 'loaded' && (
+          <span
+            data-testid="rights-license-status-badge"
+            data-license-status={rights.validation.licenseStatus}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold ${
+              RIGHTS_LICENSE_STATUS_META[rights.validation.licenseStatus].className
+            }`}
+          >
+            {renderLicenseStatusIcon(rights.validation.licenseStatus)}
+            <span>{RIGHTS_LICENSE_STATUS_META[rights.validation.licenseStatus][lang]}</span>
+          </span>
+        )}
+      </div>
+
+      {rights.status === 'restricted_non_primary_owner' && (
+        <p className="text-xs text-[#9E888C]">
+          {isAr
+            ? 'عرض وثيقة الحقوق محصور بالمالك الأساسي (Primary Owner) فقط وفق قواعد Firestore.'
+            : 'Series rights documents are restricted to the Primary Owner per Firestore rules.'}
+        </p>
+      )}
+
+      {rights.status === 'missing' && (
+        <p className="text-xs text-[#9E888C]">
+          {isAr
+            ? 'لا توجد وثيقة مسجلة في series_rights لهذا المسلسل (تم الحفاظ على الحالة كما هي دون إنشاء).'
+            : 'No series_rights document exists for this series (preserved as-is with zero writes).'}
+        </p>
+      )}
+
+      {rights.status === 'error' && (
+        <p className="text-xs text-[#FCA5A5]">
+          {isAr
+            ? `تعذّرت قراءة وثيقة الحقوق (${rights.errorCode}): ${rights.message}`
+            : `Unable to read series_rights (${rights.errorCode}): ${rights.message}`}
+        </p>
+      )}
+
+      {rights.status === 'loaded' && (
+        <div className="space-y-3">
+          {rights.validation.issues.length > 0 && (
+            <div
+              role="alert"
+              data-testid="rights-validation-errors"
+              className="rounded-xl bg-[#2A0B14] border border-[#6E1A2E] p-3 space-y-1.5"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#FDA4AF]">
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isAr
+                    ? `أخطاء التحقق من مخطط الحقوق (${rights.validation.issues.length}) — قراءة فقط دون تعديل تلقائي:`
+                    : `Rights Schema Validation Errors (${rights.validation.issues.length}) — Read-Only, No Auto-Fix:`}
+                </span>
+              </div>
+              <ul className="space-y-1 text-[11px] text-[#FECDD3] list-disc list-inside">
+                {rights.validation.issues.map((issue, idx) => (
+                  <li key={`${issue.code}-${issue.field}-${idx}`}>
+                    <span>{isAr ? issue.messageAr : issue.messageEn}</span>{' '}
+                    <span dir="ltr" className="font-mono text-[#FDA4AF]/80">
+                      [{issue.code}]
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {rights.validation.mismatchWarnings.length > 0 && (
+            <div
+              role="alert"
+              data-testid="rights-mismatch-warnings"
+              className="rounded-xl bg-[#241608] border border-[#6E4412] p-3 space-y-1.5"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#FCD34D]">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isAr
+                    ? `تحذيرات عدم تطابق مع المسلسل الأب (${rights.validation.mismatchWarnings.length}) — قراءة فقط:`
+                    : `Parent Series Mismatch Warnings (${rights.validation.mismatchWarnings.length}) — Read-Only:`}
+                </span>
+              </div>
+              <ul className="space-y-1 text-[11px] text-[#FDE68A] list-disc list-inside">
+                {rights.validation.mismatchWarnings.map((warn, idx) => (
+                  <li key={`${warn.code}-${warn.field}-${idx}`}>
+                    <span>{isAr ? warn.messageAr : warn.messageEn}</span>{' '}
+                    <span dir="ltr" className="font-mono text-[#FCD34D]/80">
+                      [{warn.code}]
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            {/* 1. seriesId */}
+            <div
+              data-rights-field="seriesId"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr ? 'معرّف المسلسل (seriesId)' : 'Series ID (seriesId)'}
+              </dt>
+              <dd dir="ltr" className="font-mono text-[#E5D4D7] break-all">
+                {rights.record.seriesId ?? (
+                  <span className="text-[#FDA4AF]">{missingRequiredLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 2. rightsHolder */}
+            <div
+              data-rights-field="rightsHolder"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr ? 'صاحب الحقوق (rightsHolder)' : 'Rights Holder (rightsHolder)'}
+              </dt>
+              <dd className="text-white font-semibold break-words">
+                {rights.record.rightsHolder ?? (
+                  <span className="text-[#FDA4AF] font-normal">{missingRequiredLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 3. licenseType */}
+            <div
+              data-rights-field="licenseType"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr ? 'نوع الترخيص (licenseType)' : 'License Type (licenseType)'}
+              </dt>
+              <dd className="text-white font-mono break-all">
+                {rights.record.licenseType ? (
+                  LICENSE_TYPE_LABELS[rights.record.licenseType]?.[lang] ??
+                  rights.record.licenseType
+                ) : (
+                  <span className="text-[#FDA4AF] font-sans">{missingRequiredLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 4. contractReferenceNumber */}
+            <div
+              data-rights-field="contractReferenceNumber"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'رقم مرجع العقد (contractReferenceNumber)'
+                  : 'Contract Reference (contractReferenceNumber)'}
+              </dt>
+              <dd dir="ltr" className="font-mono text-[#E5D4D7] break-all">
+                {rights.record.contractReferenceNumber ?? (
+                  <span className="text-[#FDA4AF] font-sans">{missingRequiredLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 5. contractSummaryAndTerms */}
+            <div
+              data-rights-field="contractSummaryAndTerms"
+              className="sm:col-span-2 rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-1"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'ملخص العقد والشروط (contractSummaryAndTerms)'
+                  : 'Contract Summary & Terms (contractSummaryAndTerms)'}
+              </dt>
+              <dd className="text-[#E5D4D7] leading-relaxed whitespace-pre-wrap break-words">
+                {rights.record.contractSummaryAndTerms ?? (
+                  <span className="text-[#FDA4AF]">{missingRequiredLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 6. authorizedRegions */}
+            <div
+              data-rights-field="authorizedRegions"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'المناطق الجغرافية المصرح بها (authorizedRegions)'
+                  : 'Authorized Regions (authorizedRegions)'}
+              </dt>
+              <dd className="text-[#E5D4D7] break-words">
+                {rights.record.authorizedRegions ?? (
+                  <span className="text-[#FDA4AF]">{missingRequiredLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 7. licenseValidFromEpochMs */}
+            <div
+              data-rights-field="licenseValidFromEpochMs"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'بداية سريان الترخيص (licenseValidFromEpochMs)'
+                  : 'License Valid From (licenseValidFromEpochMs)'}
+              </dt>
+              <dd className="text-[#E5D4D7]">
+                <div>{formatRequiredEpochMs(rights.record.licenseValidFromEpochMs, isAr)}</div>
+                {rights.record.licenseValidFromEpochMs !== null && (
+                  <div dir="ltr" className="text-[10px] font-mono text-[#8F7A7E]">
+                    Epoch ms: {rights.record.licenseValidFromEpochMs}
+                  </div>
+                )}
+              </dd>
+            </div>
+
+            {/* 8. licenseExpiresAtEpochMs */}
+            <div
+              data-rights-field="licenseExpiresAtEpochMs"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'انتهاء الترخيص (licenseExpiresAtEpochMs)'
+                  : 'License Expires At (licenseExpiresAtEpochMs)'}
+              </dt>
+              <dd className="text-[#E5D4D7]">
+                <div>{formatEpochMs(rights.record.licenseExpiresAtEpochMs, isAr)}</div>
+                {rights.record.licenseExpiresAtEpochMs !== null && (
+                  <div dir="ltr" className="text-[10px] font-mono text-[#8F7A7E]">
+                    Epoch ms: {rights.record.licenseExpiresAtEpochMs}
+                  </div>
+                )}
+              </dd>
+            </div>
+
+            {/* 9. contractDocumentSha256 (optional) */}
+            <div
+              data-rights-field="contractDocumentSha256"
+              className="sm:col-span-2 rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'بصمة مستند العقد SHA-256 (contractDocumentSha256)'
+                  : 'Contract Document SHA-256 (contractDocumentSha256)'}
+              </dt>
+              <dd dir="ltr" className="font-mono text-[11px] text-[#D4C5C7] break-all">
+                {rights.record.contractDocumentSha256 ?? (
+                  <span className="text-[#8F7A7E] font-sans">{notProvidedLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 10. licensorContactEmail (optional) */}
+            <div
+              data-rights-field="licensorContactEmail"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'بريد المرخّص للتواصل (licensorContactEmail)'
+                  : 'Licensor Contact Email (licensorContactEmail)'}
+              </dt>
+              <dd dir="ltr" className="font-mono text-[#E5D4D7] break-all">
+                {rights.record.licensorContactEmail ?? (
+                  <span className="text-[#8F7A7E] font-sans">{notProvidedLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 12. verifiedByUid */}
+            <div
+              data-rights-field="verifiedByUid"
+              className="rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'تم التحقق بواسطة (verifiedByUid)'
+                  : 'Verified By UID (verifiedByUid)'}
+              </dt>
+              <dd dir="ltr" className="font-mono text-[#C9B9BC] break-all">
+                {rights.record.verifiedByUid ?? (
+                  <span className="text-[#FDA4AF] font-sans">{missingRequiredLabel}</span>
+                )}
+              </dd>
+            </div>
+
+            {/* 13. updatedAtEpochMs */}
+            <div
+              data-rights-field="updatedAtEpochMs"
+              className="sm:col-span-2 rounded-lg bg-[#0B0508] border border-[#221017] p-2.5 space-y-0.5"
+            >
+              <dt className="text-[11px] text-[#8F7A7E]">
+                {isAr
+                  ? 'آخر تحديث لوثيقة الحقوق (updatedAtEpochMs)'
+                  : 'Rights Last Updated (updatedAtEpochMs)'}
+              </dt>
+              <dd className="text-[#E5D4D7]">
+                <div>{formatRequiredEpochMs(rights.record.updatedAtEpochMs, isAr)}</div>
+                {rights.record.updatedAtEpochMs !== null && (
+                  <div dir="ltr" className="text-[10px] font-mono text-[#8F7A7E]">
+                    Epoch ms: {rights.record.updatedAtEpochMs}
+                  </div>
+                )}
+              </dd>
+            </div>
+
+            {/* 11. internalNotes — STRICTLY restricted to verified Primary Owner */}
+            {profile.isPrimaryOwner && (
+              <div
+                data-rights-field="internalNotes"
+                data-testid="rights-internal-notes"
+                className="sm:col-span-2 rounded-lg bg-[#160A10] border border-[#3E1B2B] p-2.5 space-y-1"
+              >
+                <dt className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#D4A5B5]">
+                  <span>
+                    {isAr
+                      ? 'ملاحظات داخلية (internalNotes)'
+                      : 'Internal Notes (internalNotes)'}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#2B101D] border border-[#5C213D] text-[10px] font-semibold text-[#F9A8D4]">
+                    {isAr ? 'للمالك الأساسي فقط' : 'Primary Owner Only'}
+                  </span>
+                </dt>
+                <dd className="text-[#E5D4D7] leading-relaxed whitespace-pre-wrap break-words">
+                  {rights.record.internalNotes ?? (
+                    <span className="text-[#8F7A7E]">{notProvidedLabel}</span>
+                  )}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+    </div>
+  );
+};
 
 function renderEpisodeLockBadge(ep: AdminCatalogEpisodeRecord, isAr: boolean) {
   if (ep.lockMetadataStatus === 'EXPLICIT_UNLOCKED') {
@@ -399,6 +851,27 @@ export const AdminSeriesCatalogSection: React.FC<
                             {pubMeta[lang]}
                           </span>
 
+                          {series.rights.status === 'loaded' && (
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold ${
+                                RIGHTS_LICENSE_STATUS_META[
+                                  series.rights.validation.licenseStatus
+                                ].className
+                              }`}
+                            >
+                              {renderLicenseStatusIcon(
+                                series.rights.validation.licenseStatus
+                              )}
+                              <span>
+                                {
+                                  RIGHTS_LICENSE_STATUS_META[
+                                    series.rights.validation.licenseStatus
+                                  ][lang]
+                                }
+                              </span>
+                            </span>
+                          )}
+
                           {series.isLegacyDemo && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1B1117] border border-[#3B212D] text-[11px] text-[#D4C5C7]">
                               <EyeOff className="w-3 h-3" />
@@ -535,98 +1008,13 @@ export const AdminSeriesCatalogSection: React.FC<
                           )}
                         </div>
 
-                        {/* Preserved Rights Document (Primary Owner Only) */}
-                        <div className="rounded-xl bg-[#12080D] border border-[#28131D] p-3.5 space-y-2">
-                          <div className="flex items-center gap-2 text-xs font-bold text-[#E5D4D7]">
-                            <FileCheck2 className="w-4 h-4 text-[#F87171]" />
-                            <span>
-                              {isAr
-                                ? `وثيقة الحقوق (series_rights/${series.id})`
-                                : `Series Rights (series_rights/${series.id})`}
-                            </span>
-                          </div>
-
-                          {series.rights.status ===
-                            'restricted_non_primary_owner' && (
-                            <p className="text-xs text-[#9E888C]">
-                              {isAr
-                                ? 'عرض وثيقة الحقوق محصور بالمالك الأساسي (Primary Owner) فقط وفق قواعد Firestore.'
-                                : 'Series rights documents are restricted to the Primary Owner per Firestore rules.'}
-                            </p>
-                          )}
-
-                          {series.rights.status === 'missing' && (
-                            <p className="text-xs text-[#9E888C]">
-                              {isAr
-                                ? 'لا توجد وثيقة مسجلة في series_rights لهذا المسلسل (تم الحفاظ على الحالة كما هي دون إنشاء).'
-                                : 'No series_rights document exists for this series (preserved as-is with zero writes).'}
-                            </p>
-                          )}
-
-                          {series.rights.status === 'error' && (
-                            <p className="text-xs text-[#FCA5A5]">
-                              {isAr
-                                ? `تعذّرت قراءة وثيقة الحقوق (${series.rights.errorCode}): ${series.rights.message}`
-                                : `Unable to read series_rights (${series.rights.errorCode}): ${series.rights.message}`}
-                            </p>
-                          )}
-
-                          {series.rights.status === 'loaded' && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                              <div>
-                                <span className="text-[#8F7A7E]">
-                                  {isAr ? 'صاحب الحقوق: ' : 'Rights Holder: '}
-                                </span>
-                                <span className="text-white font-semibold">
-                                  {series.rights.record.rightsHolder || '—'}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-[#8F7A7E]">
-                                  {isAr ? 'نوع الترخيص: ' : 'License Type: '}
-                                </span>
-                                <span dir="ltr" className="text-white font-mono">
-                                  {series.rights.record.licenseType || '—'}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-[#8F7A7E]">
-                                  {isAr ? 'مرجع العقد: ' : 'Contract Ref: '}
-                                </span>
-                                <span dir="ltr" className="text-[#E5D4D7] font-mono">
-                                  {series.rights.record.contractReferenceNumber || '—'}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-[#8F7A7E]">
-                                  {isAr ? 'النطاق الجغرافي: ' : 'Regions: '}
-                                </span>
-                                <span className="text-[#E5D4D7]">
-                                  {series.rights.record.authorizedRegions || '—'}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-[#8F7A7E]">
-                                  {isAr ? 'انتهاء الترخيص: ' : 'License Expiry: '}
-                                </span>
-                                <span className="text-[#E5D4D7]">
-                                  {formatEpochMs(
-                                    series.rights.record.licenseExpiresAtEpochMs,
-                                    isAr
-                                  )}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-[#8F7A7E]">
-                                  {isAr ? 'آخر تحقق بواسطة: ' : 'Verified By UID: '}
-                                </span>
-                                <span dir="ltr" className="text-[#C9B9BC] font-mono">
-                                  {series.rights.record.verifiedByUid || '—'}
-                                </span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                        {/* Preserved Rights Document (Primary Owner Only — Full 13 Fields + Validation) */}
+                        <AdminSeriesRightsPanel
+                          seriesId={series.id}
+                          rights={series.rights}
+                          profile={profile}
+                          lang={lang}
+                        />
                       </div>
                     )}
                   </article>
