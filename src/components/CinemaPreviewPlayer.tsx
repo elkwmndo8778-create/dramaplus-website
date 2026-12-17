@@ -145,7 +145,7 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
 
   // Playback clock timer
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || episode.videoUrl) return;
 
     const intervalMs = 100;
     const timer = window.setInterval(() => {
@@ -160,7 +160,7 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
     }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [isPlaying, playbackRate, episode.durationSeconds]);
+  }, [isPlaying, playbackRate, episode.durationSeconds, episode.videoUrl]);
 
   // Procedural Anamorphic Cinema Canvas Renderer (No fabricated external video URLs)
   useEffect(() => {
@@ -385,7 +385,7 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
             )}
 
             {/* Center Play Overlay when paused */}
-            {!isPlaying && (
+            {!episode.videoUrl && !isPlaying && (
               <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
                 <div className="w-16 h-16 rounded-full bg-[#C81E32] text-white flex items-center justify-center shadow-lg">
                   <Play className="w-7 h-7 fill-current" />
