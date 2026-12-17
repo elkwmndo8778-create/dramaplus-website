@@ -52,9 +52,11 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (context: { firestore: () => Firestore }) => {
     const db = context.firestore();
-    await setDoc(doc(db, 'admins/owner-1'), { enabled: true, role: 'owner' });
+    await setDoc(doc(db, 'admins/owner-1'), { enabled: true, role: 'owner', isPrimaryOwner: true });
+    await setDoc(doc(db, 'admins/owner-2'), { enabled: true, role: 'owner', isPrimaryOwner: false });
     await setDoc(doc(db, 'admins/admin-1'), { enabled: true, role: 'admin' });
     await setDoc(doc(db, 'admins/disabled-1'), { enabled: false, role: 'admin' });
+    await setDoc(doc(db, 'app_config/owner_guard'), { primaryOwnerUid: 'owner-1' });
   });
 });
 
@@ -115,7 +117,7 @@ test('episode with contradictory free-lock metadata is denied', async () => {
   }));
 });
 
-test('rights are readable only by the owner role in this fixture', async () => {
+test('rights are readable only by the independently verified Primary Owner', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'series_rights/series-1'), {
       seriesId: 'series-1',
@@ -131,6 +133,15 @@ test('rights are readable only by the owner role in this fixture', async () => {
     });
   });
   await assertSucceeds(getDoc(doc(env.authenticatedContext('owner-1').firestore(), 'series_rights/series-1')));
+  await assertFails(getDoc(doc(env.authenticatedContext('owner-2').firestore(), 'series_rights/series-1')));
   await assertFails(getDoc(doc(env.authenticatedContext('admin-1').firestore(), 'series_rights/series-1')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'series_rights/series-1')));
+});
+
+test('owner role and isPrimaryOwner flag cannot bypass a mismatched owner_guard', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'series_rights/series-1'), { seriesId: 'series-1' });
+    await setDoc(doc(context.firestore(), 'app_config/owner_guard'), { primaryOwnerUid: 'owner-2' });
+  });
+  await assertFails(getDoc(doc(env.authenticatedContext('owner-1').firestore(), 'series_rights/series-1')));
 });
