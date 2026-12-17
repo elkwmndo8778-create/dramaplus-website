@@ -5,6 +5,8 @@ import {
   setDoc,
   updateDoc,
   writeBatch,
+  collection,
+  getDocsFromServer,
 } from 'firebase/firestore';
 import { VerifiedAdminProfile } from '../types/adminAuth';
 import { getFirebaseClient } from '../lib/firebaseClient';
@@ -274,5 +276,115 @@ export async function saveAdminSeriesRights(
   if (input.contractDocumentSha256 !== undefined) payload.contractDocumentSha256 = input.contractDocumentSha256;
   if (input.licensorContactEmail !== undefined) payload.licensorContactEmail = input.licensorContactEmail;
   if (input.internalNotes !== undefined) payload.internalNotes = input.internalNotes;
-  await setDoc(rightsRef, payload);
+  const batch = writeBatch(db);
+  batch.set(rightsRef, payload);
+  batch.update(seriesRef, {
+    rightsHolder,
+    licenseType: input.licenseType,
+    updatedAtEpochMs: now,
+    updatedByUid: actor.uid,
+  });
+  await batch.commit();
+}
+
+/**
+ * Executes the Firestore Rules publication state machine one episode at a time.
+ * Final publication is restricted to the verified Primary Owner by Firestore Rules.
+ */
+export async function publishAdminSeries(
+  profile: VerifiedAdminProfile,
+  seriesId: string
+): Promise<void> {
+  const actor = requireAdmin(profile);
+  const db = requireDb();
+  const seriesRef = doc(db, 'series', seriesId);
+  const [seriesSnap, rightsSnap, episodesSnap] = await Promise.all([
+    getDocFromServer(seriesRef),
+    getDocFromServer(doc(db, 'series_rights', seriesId)),
+    getDocsFromServer(collection(db, 'series', seriesId, 'episodes')),
+  ]);
+  if (!seriesSnap.exists()) throw new Error('SERIES_NOT_FOUND');
+  if (!rightsSnap.exists()) throw new Error('SERIES_RIGHTS_REQUIRED');
+  const series = seriesSnap.data() as Record<string, unknown>;
+  if (series.publicationStatus !== 'draft') throw new Error('SERIES_NOT_IN_DRAFT');
+  const rights = rightsSnap.data() as Record<string, unknown>;
+  if (typeof rights.rightsHolder !== 'string' || typeof rights.licenseType !== 'string' ||
+      series.rightsHolder !== rights.rightsHolder || series.licenseType !== rights.licenseType) {
+    throw new Error('SERIES_RIGHTS_PARENT_MISMATCH');
+  }
+  const validFrom = Number(rights.licenseValidFromEpochMs);
+  const expiresAt = rights.licenseExpiresAtEpochMs == null ? 9_999_999_999_999 : Number(rights.licenseExpiresAtEpochMs);
+  const now = Date.now();
+  if (!Number.isInteger(validFrom) || validFrom > now || !Number.isInteger(expiresAt) || expiresAt <= now) {
+    throw new Error('SERIES_RIGHTS_NOT_CURRENTLY_VALID');
+  }
+  const approved = episodesSnap.docs
+    .filter(item => item.data().isPublished === true)
+    .sort((a, b) => Number(a.data().episodeNumber) - Number(b.data().episodeNumber));
+  if (approved.length < 1) throw new Error('NO_APPROVED_EPISODES');
+  if (approved.length !== Number(series.publishedEpisodesCount ?? 0)) throw new Error('PUBLISHED_EPISODE_COUNTER_MISMATCH');
+  if (profile.accessLevel !== 'primary_owner' || !profile.isPrimaryOwner) throw new Error('PRIMARY_OWNER_REQUIRED_TO_PUBLISH');
+  let audienceCount = Number(series.publishedToAudienceEpisodesCount ?? 0);
+  if (audienceCount !== 0) throw new Error('SERIES_ALREADY_PARTIALLY_PUBLISHED');
+  for (let index = 0; index < approved.length; index += 1) {
+    const item = approved[index];
+    const finalStep = index === approved.length - 1;
+    const batch = writeBatch(db);
+    batch.update(item.ref, { seriesIsPublished: true, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
+    audienceCount += 1;
+    batch.update(seriesRef, {
+      isPublished: finalStep,
+      publicationStatus: finalStep ? 'published' : 'publishing',
+      publicCatalogEligible: finalStep,
+      rightsExpireAtEpochMs: finalStep ? expiresAt : 0,
+      publishedToAudienceEpisodesCount: audienceCount,
+      lastMutatedEpisodeId: item.id,
+      updatedAtEpochMs: Date.now(),
+      updatedByUid: actor.uid,
+    });
+    await batch.commit();
+  }
+}
+
+/** Reverses audience visibility atomically, preserving every series and episode document. */
+export async function unpublishAdminSeries(
+  profile: VerifiedAdminProfile,
+  seriesId: string
+): Promise<void> {
+  const actor = requireAdmin(profile);
+  const db = requireDb();
+  const seriesRef = doc(db, 'series', seriesId);
+  const [seriesSnap, episodesSnap] = await Promise.all([
+    getDocFromServer(seriesRef),
+    getDocsFromServer(collection(db, 'series', seriesId, 'episodes')),
+  ]);
+  if (!seriesSnap.exists()) throw new Error('SERIES_NOT_FOUND');
+  const series = seriesSnap.data() as Record<string, unknown>;
+  if (!['published', 'publishing', 'unpublishing'].includes(String(series.publicationStatus))) {
+    throw new Error('SERIES_NOT_PUBLISHED');
+  }
+  const audienceEpisodes = episodesSnap.docs
+    .filter(item => item.data().isPublished === true && item.data().seriesIsPublished === true)
+    .sort((a, b) => Number(b.data().episodeNumber) - Number(a.data().episodeNumber));
+  let audienceCount = Number(series.publishedToAudienceEpisodesCount ?? 0);
+  if (audienceCount !== audienceEpisodes.length) throw new Error('AUDIENCE_EPISODE_COUNTER_MISMATCH');
+  if (audienceCount < 1) throw new Error('NO_AUDIENCE_EPISODES');
+  for (let index = 0; index < audienceEpisodes.length; index += 1) {
+    const item = audienceEpisodes[index];
+    const finalStep = index === audienceEpisodes.length - 1;
+    const batch = writeBatch(db);
+    batch.update(item.ref, { seriesIsPublished: false, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
+    audienceCount -= 1;
+    batch.update(seriesRef, {
+      isPublished: false,
+      publicationStatus: finalStep ? 'draft' : 'unpublishing',
+      publicCatalogEligible: false,
+      rightsExpireAtEpochMs: 0,
+      publishedToAudienceEpisodesCount: audienceCount,
+      lastMutatedEpisodeId: item.id,
+      updatedAtEpochMs: Date.now(),
+      updatedByUid: actor.uid,
+    });
+    await batch.commit();
+  }
 }
