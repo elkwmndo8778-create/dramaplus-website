@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { AdminAccessGate } from '../components/AdminAccessGate';
 import { AdminSeriesCatalogSection } from '../components/AdminSeriesCatalogSection';
+import { AdminContentManagementSection } from '../components/AdminContentManagementSection';
 import { AdminAccessLevel, VerifiedAdminProfile } from '../types/adminAuth';
 import { Language } from '../types/drama';
 
@@ -71,8 +72,8 @@ const VerifiedAdminStatusShell: React.FC<{
               </p>
               <p className="text-[11px] text-[#8F7A7E] mt-0.5">
                 {isAr
-                  ? 'التحقق من المالك الأساسي + كتالوج الإدارة (قراءة فقط)'
-                  : 'Primary Owner Verification + Read-Only Catalog'}
+                  ? 'التحقق الإداري + إدارة المحتوى'
+                  : 'Verified Admin Access + Content Management'}
               </p>
             </div>
           </div>
@@ -153,11 +154,12 @@ const VerifiedAdminStatusShell: React.FC<{
 
         <div className="rounded-2xl bg-[#160910] border border-[#341623] p-4 text-xs sm:text-sm text-[#D4C5C7] leading-relaxed">
           {isAr
-            ? 'بوابة الإدارة في وضع القراءة فقط (Read-Only): تعرض التحقق من الجلسة وكتالوج المسلسلات الإداري (بما فيها سجلات Legacy / Demo المخفية عن الزوار) دون أي عمليات كتابة أو تعديل أو حذف على Firestore، ولا يتم تخزين أي صلاحيات إدارية في localStorage أو sessionStorage.'
-            : 'The Admin Portal is strictly Read-Only: it displays verified session status and the Admin Series Catalog (including Legacy / Demo records hidden from public visitors) with zero Firestore writes, edits, or deletions, and zero admin privilege storage in localStorage or sessionStorage.'}
+            ? 'تتيح لوحة الإدارة للمستخدم الإداري المتحقق إضافة وتعديل المسلسلات والحلقات. تظل عمليات النشر وسحب النشر منفصلة حتى اكتمال اختبار دورة النشر الذرّية. وثائق الحقوق لا تظهر إلا للمالك الأساسي. لا يتم تخزين الصلاحيات الإدارية في localStorage أو sessionStorage.'
+            : 'Verified admins can create and edit series and episodes. Publishing and unpublishing remain separate until the atomic publication lifecycle is implemented and tested. Rights documents are shown only to the Primary Owner. Admin privileges are never stored in localStorage or sessionStorage.'}
         </div>
       </div>
 
+      <AdminContentManagementSection lang={lang} profile={profile} />
       <AdminSeriesCatalogSection lang={lang} profile={profile} />
     </section>
   );
