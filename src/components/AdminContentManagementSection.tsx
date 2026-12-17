@@ -8,6 +8,8 @@ import {
   saveAdminEpisode,
   saveAdminSeriesRights,
   updateAdminSeriesDraft,
+  publishAdminSeries,
+  unpublishAdminSeries,
 } from '../services/adminContentWriteService';
 import { VerifiedAdminProfile } from '../types/adminAuth';
 import { Language } from '../types/drama';
@@ -33,6 +35,7 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
     durationSeconds: 60, videoUrl: '', isPublished: false, isLockedByDefault: false, unlockCostCoins: 0,
   });
   const [rightsSeriesId, setRightsSeriesId] = useState('');
+  const [lifecycleSeriesId, setLifecycleSeriesId] = useState('');
   const [rights, setRights] = useState<AdminSeriesRightsInput>({
     rightsHolder: '', licenseType: 'original', contractReferenceNumber: '',
     contractSummaryAndTerms: '', authorizedRegions: 'MENA', licenseValidFromEpochMs: Date.now(),
@@ -113,6 +116,16 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
           {episode.isLockedByDefault && <label className={labelClass}>{ar ? 'تكلفة الفتح بالنقاط' : 'Unlock cost (coins)'}<input type="number" min="1" max="10000" className={fieldClass} value={episode.unlockCostCoins} onChange={e => updateEpisodeField('unlockCostCoins', Number(e.target.value))} /></label>}
           <button disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#8F263F] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{ar ? 'حفظ الحلقة' : 'Save Episode'}</button>
         </form>
+      </div>
+
+      <div className="rounded-2xl border border-[#4B3419] bg-[#171109] p-4 space-y-3">
+        <h3 className="text-sm font-bold text-[#FCD34D]">{ar ? 'النشر وسحب النشر' : 'Publish / Unpublish'}</h3>
+        <p className="text-[11px] leading-5 text-[#B9A78D]">{ar ? 'يتم تنفيذ انتقالات الحالة خطوة بخطوة وبشكل ذري مع تحديث كل حلقة والعدادات. النشر النهائي يتطلب المالك الأساسي وحقوقاً سارية وحلقة معتمدة واحدة على الأقل.' : 'Transitions run step-by-step in atomic batches, synchronizing each episode and the parent counters. Final publication requires the Primary Owner, current rights, and at least one approved episode.'}</p>
+        <label className={labelClass}>{ar ? 'معرّف المسلسل' : 'Series ID'}<input required className={fieldClass} value={lifecycleSeriesId} onChange={e => setLifecycleSeriesId(e.target.value)} /></label>
+        <div className="flex flex-wrap gap-2">
+          {profile.isPrimaryOwner && <button type="button" disabled={busy || !lifecycleSeriesId.trim()} onClick={() => void run(() => publishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'اكتملت عملية النشر.' : 'Publication completed.')} className="rounded-xl bg-[#17613B] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'نشر المسلسل' : 'Publish Series'}</button>}
+          <button type="button" disabled={busy || !lifecycleSeriesId.trim()} onClick={() => void run(() => unpublishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'تم سحب النشر.' : 'Series unpublished.')} className="rounded-xl bg-[#7C2D12] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'سحب النشر' : 'Unpublish Series'}</button>
+        </div>
       </div>
 
       {profile.isPrimaryOwner && <form className="rounded-2xl border border-[#5B3B18] bg-[#1A1209] p-4 space-y-3" onSubmit={e => { e.preventDefault(); void run(() => saveAdminSeriesRights(profile, rightsSeriesId.trim(), rights), ar ? 'تم حفظ وثيقة الحقوق.' : 'Rights document saved.'); }}>
