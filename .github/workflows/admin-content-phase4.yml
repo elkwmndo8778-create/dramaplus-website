@@ -3,7 +3,16 @@ name: Drama Plus Admin Content Phase 4 Validation
 on:
   push:
     branches:
-      - feature/admin-content-management-phase4
+      - main
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "docs/reference/android-schema/**"
+      - "package.json"
+      - "firebase.json"
+      - "tsconfig*.json"
+      - "wrangler.jsonc"
+      - ".github/workflows/admin-content-phase4.yml"
   pull_request:
     branches:
       - main
@@ -14,6 +23,7 @@ on:
       - "package.json"
       - "firebase.json"
       - "tsconfig*.json"
+      - "wrangler.jsonc"
       - ".github/workflows/admin-content-phase4.yml"
 
 permissions:
