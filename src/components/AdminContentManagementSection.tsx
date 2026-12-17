@@ -13,6 +13,8 @@ import {
 } from '../services/adminContentWriteService';
 import { VerifiedAdminProfile } from '../types/adminAuth';
 import { Language } from '../types/drama';
+import { loadAdminSeriesCatalog } from '../services/adminCatalogService';
+import { AdminCatalogSeriesRecord } from '../types/adminCatalog';
 
 type Props = { lang: Language; profile: VerifiedAdminProfile };
 
@@ -24,6 +26,10 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [catalogSeries, setCatalogSeries] = useState<AdminCatalogSeriesRecord[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [selectedSeriesId, setSelectedSeriesId] = useState('');
+  const [selectedEpisodeId, setSelectedEpisodeId] = useState('');
   const [seriesMode, setSeriesMode] = useState<'create' | 'update'>('create');
   const [series, setSeries] = useState<AdminSeriesDraftInput>({
     seriesId: '', title: '', description: '', category: 'drama', isFeatured: false, isExclusive: false,
@@ -48,6 +54,69 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
     finally { setBusy(false); }
   }
 
+  async function loadExistingRecords() {
+    setCatalogLoading(true); setError(''); setMessage('');
+    try {
+      const result = await loadAdminSeriesCatalog(profile);
+      if (result.status !== 'loaded') throw new Error(result.errorCode);
+      setCatalogSeries(result.series);
+      if (result.series.length === 0) setMessage(ar ? 'لا توجد سجلات محفوظة للتحميل.' : 'No saved records were found.');
+      else setMessage(ar ? `تم تحميل ${result.series.length} مسلسل من الخادم.` : `Loaded ${result.series.length} series from Firestore.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'CATALOG_LOAD_FAILED');
+    } finally { setCatalogLoading(false); }
+  }
+
+  function selectExistingSeries(seriesId: string) {
+    setSelectedSeriesId(seriesId);
+    setSelectedEpisodeId('');
+    const record = catalogSeries.find(item => item.id === seriesId);
+    if (!record) return;
+    setSeriesMode('update');
+    setSeries({
+      seriesId: record.id, title: record.title, description: record.description,
+      category: (['drama','action','romance','comedy','thriller'].includes(record.category) ? record.category : 'drama') as AdminSeriesDraftInput['category'],
+      isFeatured: record.isFeatured, isExclusive: record.isExclusive,
+      tagline: record.tagline || undefined, secondaryCategory: (record.secondaryCategory ?? undefined) as AdminSeriesDraftInput['secondaryCategory'],
+      coverKey: record.coverKey ?? undefined, coverImageUrl: record.coverImageUrl || undefined,
+      rating: record.rating ?? undefined, releaseYear: record.releaseYear ?? undefined,
+      cast: record.cast, director: record.director || undefined, ageRating: record.ageRating || undefined,
+    });
+    setEpisodeSeriesId(record.id);
+    setRightsSeriesId(record.id);
+    setLifecycleSeriesId(record.id);
+    if (profile.isPrimaryOwner && record.rights.status === 'loaded') {
+      const r = record.rights.record;
+      setRights({
+        rightsHolder: r.rightsHolder ?? '', licenseType: (['original','exclusive_license','non_exclusive_license','creative_commons','public_domain'].includes(r.licenseType ?? '') ? r.licenseType : 'original') as AdminSeriesRightsInput['licenseType'],
+        contractReferenceNumber: r.contractReferenceNumber ?? '',
+        contractSummaryAndTerms: r.contractSummaryAndTerms ?? '',
+        authorizedRegions: r.authorizedRegions ?? '',
+        licenseValidFromEpochMs: r.licenseValidFromEpochMs ?? 0,
+        licenseExpiresAtEpochMs: r.licenseExpiresAtEpochMs,
+        contractDocumentSha256: r.contractDocumentSha256 ?? undefined,
+        licensorContactEmail: r.licensorContactEmail ?? undefined,
+        internalNotes: r.internalNotes ?? undefined,
+      });
+    }
+  }
+
+  function selectExistingEpisode(episodeId: string) {
+    setSelectedEpisodeId(episodeId);
+    const parent = catalogSeries.find(item => item.id === selectedSeriesId);
+    const record = parent?.episodes.find(item => item.id === episodeId);
+    if (!record || !parent) return;
+    setEpisodeMode('update');
+    setEpisodeSeriesId(parent.id);
+    setEpisode({
+      episodeId: record.id, episodeNumber: record.episodeNumber, title: record.title,
+      synopsis: record.synopsis, durationLabel: record.durationLabel,
+      durationSeconds: record.durationSeconds, videoUrl: record.videoUrl,
+      isPublished: record.isPublished, isLockedByDefault: record.isLockedByDefault,
+      unlockCostCoins: record.unlockCostCoins,
+    });
+  }
+
   const updateSeriesField = <K extends keyof AdminSeriesDraftInput,>(key: K, value: AdminSeriesDraftInput[K]) =>
     setSeries(prev => ({ ...prev, [key]: value }));
   const updateEpisodeField = <K extends keyof AdminEpisodeInput,>(key: K, value: AdminEpisodeInput[K]) =>
@@ -64,6 +133,33 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
       </div>
 
       {(message || error) && <div role={error ? 'alert' : 'status'} className={`rounded-xl border p-3 text-xs ${error ? 'border-[#7F1D2D] bg-[#2A0B14] text-[#FDA4AF]' : 'border-[#1B4D30] bg-[#0D2818] text-[#86EFAC]'}`}>{error || message}</div>}
+
+      <div className="rounded-2xl border border-[#3B2630] bg-[#160B11] p-4 space-y-3" data-testid="admin-existing-record-prefill">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white">{ar ? 'تحميل سجل موجود للتعديل' : 'Load an Existing Record to Edit'}</h3>
+            <p className="text-[11px] text-[#A9959A]">{ar ? 'قراءة مباشرة من Firestore؛ لا يتم تغيير البيانات بمجرد الاختيار.' : 'Reads the current Firestore data. Selecting a record does not write or change anything.'}</p>
+          </div>
+          <button type="button" disabled={catalogLoading} onClick={() => void loadExistingRecords()} className="rounded-xl bg-[#6B2338] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+            {catalogLoading ? (ar ? 'جارٍ التحميل…' : 'Loading…') : (ar ? 'تحميل السجلات' : 'Load Records')}
+          </button>
+        </div>
+        {catalogSeries.length > 0 && <>
+          <label className={labelClass}>{ar ? 'اختر المسلسل' : 'Select series'}
+            <select className={fieldClass} value={selectedSeriesId} onChange={e => selectExistingSeries(e.target.value)}>
+              <option value="">{ar ? '— اختر مسلسلًا —' : '— Select a series —'}</option>
+              {catalogSeries.map(item => <option key={item.id} value={item.id}>{item.title} · {item.id}</option>)}
+            </select>
+          </label>
+          {selectedSeriesId && <label className={labelClass}>{ar ? 'اختر الحلقة للتعديل' : 'Select episode to edit'}
+            <select className={fieldClass} value={selectedEpisodeId} onChange={e => selectExistingEpisode(e.target.value)}>
+              <option value="">{ar ? '— اختر حلقة —' : '— Select an episode —'}</option>
+              {(catalogSeries.find(item => item.id === selectedSeriesId)?.episodes ?? []).map(item => <option key={item.id} value={item.id}>#{item.episodeNumber} · {item.title} · {item.id}</option>)}
+            </select>
+          </label>}
+          {selectedSeriesId && <p className="text-[11px] text-[#A9959A]">{ar ? 'تم ملء نماذج المسلسل والحلقة والحقوق المتاحة. راجع الحقول قبل الحفظ.' : 'Available series, episode, and rights fields have been prefilled. Review every field before saving.'}</p>}
+        </>}
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <form className="rounded-2xl border border-[#321724] bg-[#160B11] p-4 space-y-3" onSubmit={e => { e.preventDefault(); void run(() => seriesMode === 'create' ? createAdminSeriesDraft(profile, series) : updateAdminSeriesDraft(profile, series.seriesId, series), ar ? 'تم حفظ بيانات المسلسل.' : 'Series saved.'); }}>
