@@ -1,0 +1,46 @@
+name: Drama Plus Admin Content Phase 4 Validation
+
+on:
+  push:
+    branches:
+      - feature/admin-content-management-phase4
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "docs/reference/android-schema/**"
+      - "package.json"
+      - "firebase.json"
+      - "tsconfig*.json"
+      - ".github/workflows/admin-content-phase4.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Existing unit tests
+        run: |
+          if find src -type f \( -name "*.test.ts" -o -name "*.test.tsx" \) | grep -q .; then
+            npx tsx --test $(find src -type f \( -name "*.test.ts" -o -name "*.test.tsx" \))
+          else
+            echo "No Node test files found; skipping."
+          fi
+      - name: Firestore Rules Emulator tests (reference rules only)
+        run: npx firebase emulators:exec --only firestore --project demo-dramaplus-admin-rules "npx tsx --test --test-concurrency=1 tests/*.test.ts"
+      - name: Production build
+        run: npm run build
