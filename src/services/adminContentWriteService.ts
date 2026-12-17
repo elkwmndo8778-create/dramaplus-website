@@ -273,7 +273,7 @@ export async function saveAdminSeriesRights(
     verifiedByUid: actor.uid,
     updatedAtEpochMs: now,
   };
-  if (input.licenseExpiresAtEpochMs !== undefined) payload.licenseExpiresAtEpochMs = input.licenseExpiresAtEpochMs;
+  if (input.licenseExpiresAtEpochMs != null) payload.licenseExpiresAtEpochMs = input.licenseExpiresAtEpochMs;
   if (input.contractDocumentSha256 !== undefined) payload.contractDocumentSha256 = input.contractDocumentSha256;
   if (input.licensorContactEmail !== undefined) payload.licensorContactEmail = input.licensorContactEmail;
   if (input.internalNotes !== undefined) payload.internalNotes = input.internalNotes;
@@ -307,7 +307,7 @@ export async function publishAdminSeries(
   if (!seriesSnap.exists()) throw new Error('SERIES_NOT_FOUND');
   if (!rightsSnap.exists()) throw new Error('SERIES_RIGHTS_REQUIRED');
   const series = seriesSnap.data() as Record<string, unknown>;
-  if (series.publicationStatus !== 'draft') throw new Error('SERIES_NOT_IN_DRAFT');
+  if (!['draft', 'publishing'].includes(String(series.publicationStatus))) throw new Error('SERIES_NOT_IN_DRAFT');
   const rights = rightsSnap.data() as Record<string, unknown>;
   if (typeof rights.rightsHolder !== 'string' || typeof rights.licenseType !== 'string' ||
       series.rightsHolder !== rights.rightsHolder || series.licenseType !== rights.licenseType) {
@@ -326,10 +326,13 @@ export async function publishAdminSeries(
   if (approved.length !== Number(series.publishedEpisodesCount ?? 0)) throw new Error('PUBLISHED_EPISODE_COUNTER_MISMATCH');
   if (profile.accessLevel !== 'primary_owner' || !profile.isPrimaryOwner) throw new Error('PRIMARY_OWNER_REQUIRED_TO_PUBLISH');
   let audienceCount = Number(series.publishedToAudienceEpisodesCount ?? 0);
-  if (audienceCount !== 0) throw new Error('SERIES_ALREADY_PARTIALLY_PUBLISHED');
-  for (let index = 0; index < approved.length; index += 1) {
-    const item = approved[index];
-    const finalStep = index === approved.length - 1;
+  const alreadyPublished = approved.filter(item => item.data().seriesIsPublished === true);
+  if (alreadyPublished.length !== audienceCount) throw new Error('AUDIENCE_EPISODE_COUNTER_MISMATCH');
+  const pending = approved.filter(item => item.data().seriesIsPublished !== true);
+  if (pending.length === 0) throw new Error('NO_PENDING_PUBLICATION_STEPS');
+  for (let index = 0; index < pending.length; index += 1) {
+    const item = pending[index];
+    const finalStep = index === pending.length - 1;
     const batch = writeBatch(db);
     batch.update(item.ref, { seriesIsPublished: true, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
     audienceCount += 1;
@@ -344,6 +347,9 @@ export async function publishAdminSeries(
       updatedByUid: actor.uid,
     });
     await batch.commit();
+  }
+  if (audienceEpisodes.length === 1 && series.publicationStatus !== 'unpublishing') {
+    await updateDoc(seriesRef, { isPublished: false, publicationStatus: 'draft', publicCatalogEligible: false, rightsExpireAtEpochMs: 0, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
   }
 }
 
@@ -369,10 +375,15 @@ export async function unpublishAdminSeries(
     .sort((a, b) => Number(b.data().episodeNumber) - Number(a.data().episodeNumber));
   let audienceCount = Number(series.publishedToAudienceEpisodesCount ?? 0);
   if (audienceCount !== audienceEpisodes.length) throw new Error('AUDIENCE_EPISODE_COUNTER_MISMATCH');
-  if (audienceCount < 1) throw new Error('NO_AUDIENCE_EPISODES');
+  if (audienceCount < 0) throw new Error('INVALID_AUDIENCE_COUNTER');
+  if (audienceEpisodes.length === 0) {
+    if (series.publicationStatus !== 'unpublishing' || audienceCount !== 0) throw new Error('NO_AUDIENCE_EPISODES');
+    await updateDoc(seriesRef, { isPublished: false, publicationStatus: 'draft', publicCatalogEligible: false, rightsExpireAtEpochMs: 0, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
+    return;
+  }
   for (let index = 0; index < audienceEpisodes.length; index += 1) {
     const item = audienceEpisodes[index];
-    const finalStep = index === audienceEpisodes.length - 1;
+    const finalStep = index === audienceEpisodes.length - 1 && series.publicationStatus === 'unpublishing';
     const batch = writeBatch(db);
     batch.update(item.ref, { seriesIsPublished: false, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
     audienceCount -= 1;
