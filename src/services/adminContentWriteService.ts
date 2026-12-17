@@ -99,7 +99,8 @@ function validateSeriesInput(input: AdminSeriesDraftInput): AdminSeriesDraftInpu
 }
 
 function validateEpisodeInput(input: AdminEpisodeInput): AdminEpisodeInput {
-  cleanString(input.episodeId, 'episode_id', 1, 120);
+  const episodeId = cleanString(input.episodeId, 'episode_id', 1, 120);
+  if (!/^[a-zA-Z0-9_-]+$/.test(episodeId)) throw new Error('INVALID_EPISODE_ID');
   cleanString(input.title, 'episode_title', 1, 150);
   cleanString(input.synopsis, 'episode_synopsis', 0, 2500);
   cleanString(input.durationLabel, 'duration_label', 1, 20);
@@ -193,6 +194,7 @@ export async function saveAdminEpisode(
 ): Promise<void> {
   const actor = requireAdmin(profile);
   const db = requireDb();
+  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(seriesId)) throw new Error('INVALID_SERIES_ID');
   const valid = validateEpisodeInput(input);
   const seriesRef = doc(db, 'series', seriesId);
   const episodeRef = doc(db, 'series', seriesId, 'episodes', valid.episodeId);
@@ -247,6 +249,8 @@ export async function saveAdminSeriesRights(
 ): Promise<void> {
   const actor = requirePrimaryOwner(profile);
   const db = requireDb();
+  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(seriesId)) throw new Error('INVALID_SERIES_ID');
+  if (!['original', 'exclusive_license', 'non_exclusive_license', 'creative_commons', 'public_domain'].includes(input.licenseType)) throw new Error('INVALID_LICENSE_TYPE');
   const rightsHolder = cleanString(input.rightsHolder, 'rights_holder', 1, 160);
   const contractReferenceNumber = cleanString(input.contractReferenceNumber, 'contract_reference_number', 1, 120);
   const contractSummaryAndTerms = cleanString(input.contractSummaryAndTerms, 'contract_summary', 10, 5000);
@@ -296,8 +300,9 @@ export async function publishAdminSeries(
   profile: VerifiedAdminProfile,
   seriesId: string
 ): Promise<void> {
-  const actor = requireAdmin(profile);
+  const actor = requirePrimaryOwner(profile);
   const db = requireDb();
+  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(seriesId)) throw new Error('INVALID_SERIES_ID');
   const seriesRef = doc(db, 'series', seriesId);
   const [seriesSnap, rightsSnap, episodesSnap] = await Promise.all([
     getDocFromServer(seriesRef),
@@ -324,7 +329,6 @@ export async function publishAdminSeries(
     .sort((a, b) => Number(a.data().episodeNumber) - Number(b.data().episodeNumber));
   if (approved.length < 1) throw new Error('NO_APPROVED_EPISODES');
   if (approved.length !== Number(series.publishedEpisodesCount ?? 0)) throw new Error('PUBLISHED_EPISODE_COUNTER_MISMATCH');
-  if (profile.accessLevel !== 'primary_owner' || !profile.isPrimaryOwner) throw new Error('PRIMARY_OWNER_REQUIRED_TO_PUBLISH');
   let audienceCount = Number(series.publishedToAudienceEpisodesCount ?? 0);
   const alreadyPublished = approved.filter(item => item.data().seriesIsPublished === true);
   if (alreadyPublished.length !== audienceCount) throw new Error('AUDIENCE_EPISODE_COUNTER_MISMATCH');
@@ -361,6 +365,7 @@ export async function unpublishAdminSeries(
 ): Promise<void> {
   const actor = requireAdmin(profile);
   const db = requireDb();
+  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(seriesId)) throw new Error('INVALID_SERIES_ID');
   const seriesRef = doc(db, 'series', seriesId);
   const [seriesSnap, episodesSnap] = await Promise.all([
     getDocFromServer(seriesRef),
