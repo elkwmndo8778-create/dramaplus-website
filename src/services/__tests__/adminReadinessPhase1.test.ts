@@ -250,8 +250,8 @@ test('Admin portal contains bilingual content management while rendering no prot
   assert.ok(portalSrc.includes('AdminContentManagementSection'));
   assert.equal(arHtml.includes('data-testid="admin-content-management"'), false);
   assert.equal(enHtml.includes('data-testid="admin-content-management"'), false);
-  assert.equal(arHtml.includes('المالك الأساسي (Primary Owner)'), false);
-  assert.equal(enHtml.includes('Primary Owner'), false);
+  assert.equal(arHtml.includes('معرّف الحساب (UID)'), false);
+  assert.equal(enHtml.includes('Account UID'), false);
 });
 test('parseAdminEnabled remains unchanged in this phase as instructed', () => {
   assert.equal(parseAdminEnabled(true), true);
