@@ -222,8 +222,8 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
         <p className="text-[11px] leading-5 text-[#B9A78D]">{ar ? 'يتم تنفيذ انتقالات الحالة خطوة بخطوة وبشكل ذري مع تحديث كل حلقة والعدادات. النشر النهائي يتطلب المالك الأساسي وحقوقاً سارية وحلقة معتمدة واحدة على الأقل.' : 'Transitions run step-by-step in atomic batches, synchronizing each episode and the parent counters. Final publication requires the Primary Owner, current rights, and at least one approved episode.'}</p>
         <label className={labelClass}>{ar ? 'معرّف المسلسل' : 'Series ID'}<input required className={fieldClass} value={lifecycleSeriesId} onChange={e => setLifecycleSeriesId(e.target.value)} /></label>
         <div className="flex flex-wrap gap-2">
-          {profile.isPrimaryOwner && <button type="button" disabled onClick={() => void run(() => publishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'اكتملت عملية النشر.' : 'Publication completed.')} className="rounded-xl bg-[#17613B] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'نشر المسلسل' : 'Publish Series'}</button>}
-          <button type="button" disabled onClick={() => void run(() => unpublishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'تم سحب النشر.' : 'Series unpublished.')} className="rounded-xl bg-[#7C2D12] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'سحب النشر' : 'Unpublish Series'}</button>
+          {profile.isPrimaryOwner && <button type="button" disabled={busy} onClick={() => void run(() => publishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'اكتملت عملية النشر.' : 'Publication completed.')} className="rounded-xl bg-[#17613B] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'نشر المسلسل' : 'Publish Series'}</button>}
+          <button type="button" disabled={busy} onClick={() => void run(() => unpublishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'تم سحب النشر.' : 'Series unpublished.')} className="rounded-xl bg-[#7C2D12] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'سحب النشر' : 'Unpublish Series'}</button>
         </div>
       </div>
 
