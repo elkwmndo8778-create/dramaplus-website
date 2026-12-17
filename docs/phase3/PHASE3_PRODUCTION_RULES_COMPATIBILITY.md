@@ -44,3 +44,36 @@ Safe implementation work can proceed only in isolated UI/types/tests that remain
 
 ## Safety boundary
 No Firestore rules, production documents, Firebase Auth records, Android code, public website routes, or production deployments were changed by this report.
+
+
+## Phase 3 codebase audit (branch: feature/admin-content-management-phase3)
+
+The existing Phase 2 implementation was inspected before Phase 3 changes:
+
+- `src/services/adminCatalogService.ts` declares a server-read-only `AdminCatalogReader` interface (list series, list episodes, read series rights); it exposes no create/update/delete methods.
+- The same service expects an expanded series lifecycle contract, including publication status, episode counters, public-catalog eligibility, rights holder, and license type.
+- Its episode parser expects additional fields such as `durationSeconds`, `isPublished`, `seriesIsPublished`, `isLockedByDefault`, and `unlockCostCoins`.
+- Its rights parser and validator expect a `/series_rights/{seriesId}` document with required and optional contract metadata.
+- `src/types/adminCatalog.ts` models these expanded catalog, episode, and rights records.
+- Existing rights tests exercise expanded rights-document behavior and Primary Owner visibility restrictions.
+
+These expectations do not match the production rules supplied for this review: the supplied series and episode rules enforce smaller exact-key allowlists, and rights documents are denied by the catch-all rule. Therefore the existing catalog reader may encounter permission errors or schema warnings against production even though it has no write methods.
+
+## Safe Phase 3 work boundary
+
+Until the canonical schema and deployed rules are reconciled and approved:
+
+1. Keep catalog and rights operations read-only; do not add Firestore write calls.
+2. Do not expose create/edit/delete, publish/unpublish, episode-upload, or rights-save controls as active actions.
+3. Preserve the existing Admin Access Gate and Primary Owner restrictions.
+4. Add compatibility diagnostics and tests using fixture data only; do not probe production by attempting writes.
+5. Keep public catalog routes and Android contracts unchanged.
+
+## Immediate implementation sequence
+
+- Step A: complete a read-path audit against the supplied rules and mark each field as readable, absent, or blocked.
+- Step B: implement a non-mutating compatibility status in the admin portal so an authorized operator can distinguish permission-denied rights data from a genuinely missing rights document.
+- Step C: add unit tests for exact-key schema mismatches and deny-all rights behavior using mocked readers/fixtures.
+- Step D: only after a canonical schema and matching rules are approved, implement content-management mutations and emulator tests.
+
+No application source, Firebase configuration, Firestore rules, production data, Android source, public routes, or deployment settings were changed during this audit.
