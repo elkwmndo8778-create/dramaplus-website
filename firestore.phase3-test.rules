@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function adminPath() { return /databases/$(database)/documents/admins/$(request.auth.uid); }
+    function isAdmin() {
+      return signedIn() && exists(adminPath())
+        && get(adminPath()).data.enabled == true
+        && get(adminPath()).data.role in ['owner', 'admin'];
+    }
+    // TEST ASSUMPTION ONLY: role=owner represents Primary Owner in this fixture.
+    function isPrimaryOwner() {
+      return signedIn() && exists(adminPath())
+        && get(adminPath()).data.enabled == true
+        && get(adminPath()).data.role == 'owner';
+    }
+    function validSeries(id) {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'seriesId','title','category','description','coverKey','rating',
+        'isFeatured','isExclusive','updatedByUid','updatedAtEpochMs',
+        'publicationStatus','isPublished','publicCatalogEligible','releaseYear',
+        'cast','director','ageRating','coverImageUrl','rightsExpireAtEpochMs',
+        'rightsHolder','licenseType','totalEpisodesCount','publishedEpisodesCount',
+        'publishedToAudienceEpisodesCount'
+      ])
+      && d.seriesId == id
+      && d.title is string && d.category is string && d.description is string
+      && d.rating is number && d.isFeatured is bool && d.isExclusive is bool
+      && d.updatedByUid == request.auth.uid && d.updatedAtEpochMs is int
+      && d.publicationStatus in ['draft','published','archived']
+      && d.isPublished == (d.publicationStatus == 'published')
+      && d.publicCatalogEligible is bool
+      && d.releaseYear is int && d.cast is list && d.director is string
+      && d.ageRating is string && d.coverImageUrl is string
+      && d.rightsExpireAtEpochMs is int && d.rightsHolder is string
+      && d.licenseType in ['original','exclusive_license','non_exclusive_license']
+      && d.totalEpisodesCount is int && d.publishedEpisodesCount is int
+      && d.publishedToAudienceEpisodesCount is int
+      && d.publishedEpisodesCount >= 0
+      && d.publishedEpisodesCount <= d.totalEpisodesCount
+      && d.publishedToAudienceEpisodesCount >= 0
+      && d.publishedToAudienceEpisodesCount <= d.publishedEpisodesCount
+      && (d.publicationStatus != 'draft' || (
+        d.isPublished == false && d.publicCatalogEligible == false
+        && d.publishedEpisodesCount == 0
+        && d.publishedToAudienceEpisodesCount == 0
+      ));
+    }
+    function validEpisode(id, seriesId) {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'episodeId','seriesId','episodeNumber','title','synopsis','durationLabel',
+        'durationSeconds','videoUrl','isPublished','seriesIsPublished',
+        'isLockedByDefault','unlockCostCoins','updatedByUid','updatedAtEpochMs'
+      ])
+      && d.episodeId == id && d.seriesId == seriesId
+      && d.episodeNumber is int && d.episodeNumber > 0
+      && d.durationSeconds is int && d.durationSeconds > 0
+      && d.videoUrl is string && d.videoUrl.matches('https://.*')
+      && d.isPublished is bool && d.seriesIsPublished is bool
+      && d.isLockedByDefault is bool && d.unlockCostCoins is int
+      && ((d.isLockedByDefault == false && d.unlockCostCoins == 0)
+        || (d.isLockedByDefault == true && d.unlockCostCoins >= 1 && d.unlockCostCoins <= 10000))
+      && d.updatedByUid == request.auth.uid && d.updatedAtEpochMs is int;
+    }
+
+    match /admins/{uid} {
+      allow read, write: if false;
+    }
+    match /series/{seriesId} {
+      allow get, list: if signedIn();
+      allow create, update: if isAdmin() && validSeries(seriesId);
+      allow delete: if isAdmin()
+        && resource.data.publicationStatus == 'draft'
+        && resource.data.totalEpisodesCount == 0
+        && !exists(/databases/$(database)/documents/series_rights/$(seriesId));
+      match /episodes/{episodeId} {
+        allow get, list: if signedIn();
+        allow create, update: if isAdmin()
+          && exists(/databases/$(database)/documents/series/$(seriesId))
+          && validEpisode(episodeId, seriesId);
+        allow delete: if isAdmin()
+          && resource.data.isPublished == false;
+      }
+    }
+    match /series_rights/{seriesId} {
+      allow get, list, create, update, delete: if isPrimaryOwner()
+        && (request.method == 'get' || request.method == 'list'
+          || request.resource.data.seriesId == seriesId);
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
