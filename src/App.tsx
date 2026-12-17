@@ -64,18 +64,6 @@ function getInitialRoute(): PageRoute {
   }
 }
 
-function getInitialSeriesId(): string {
-  try {
-    const saved = window.localStorage.getItem(SERIES_STORAGE_KEY);
-    if (saved && SAMPLE_CATALOG.some((s) => s.id === saved)) {
-      return saved;
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return SAMPLE_CATALOG[0].id;
-}
-
 function getInitialEpisodeNum(): number {
   try {
     const saved = Number(window.localStorage.getItem(EPISODE_STORAGE_KEY));
@@ -192,9 +180,7 @@ export default function App() {
 
   // Synchronize document title per route and language
   useEffect(() => {
-    const selectedSeries =
-      SAMPLE_CATALOG.find((s) => s.id === selectedSeriesId) ||
-      SAMPLE_CATALOG[0];
+    const selectedSeries = publicCatalog.find((s) => s.id === selectedSeriesId);
 
     const routeTitles: Record<PageRoute, { en: string; ar: string }> = {
       home: {
@@ -280,8 +266,7 @@ export default function App() {
     setLang((prev) => (prev === 'en' ? 'ar' : 'en'));
   };
 
-  const activeSeries =
-    SAMPLE_CATALOG.find((s) => s.id === selectedSeriesId) || SAMPLE_CATALOG[0];
+  const activeSeries = publicCatalog.find((s) => s.id === selectedSeriesId);
   const t = UI_TEXT[lang];
   const isAr = lang === 'ar';
 
@@ -344,7 +329,7 @@ export default function App() {
           <DiscoverPage
             key={discoverInitialGenre}
             lang={lang}
-            catalog={SAMPLE_CATALOG}
+            catalog={publicCatalog}
             initialGenre={discoverInitialGenre}
             onSelectSeries={handleSelectSeries}
             onWatchSeries={handleWatchSeries}
