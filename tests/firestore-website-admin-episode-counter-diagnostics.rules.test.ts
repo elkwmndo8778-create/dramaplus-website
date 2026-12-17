@@ -8,7 +8,7 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 
 const projectId = 'demo-dramaplus-admin-rules';
 const ownerUid = 'primary-owner-test';
@@ -45,6 +45,23 @@ after(async () => {
   await env.cleanup();
 });
 
+const episodePayload = () => ({
+  episodeId,
+  seriesId,
+  episodeNumber: 1,
+  title: 'Diagnostic episode',
+  synopsis: 'Isolated create check',
+  durationLabel: '1 min',
+  durationSeconds: 60,
+  videoUrl: 'https://res.cloudinary.com/demo/video/upload/v1/episode.mp4',
+  isPublished: true,
+  seriesIsPublished: false,
+  isLockedByDefault: false,
+  unlockCostCoins: 0,
+  updatedAtEpochMs: Date.now(),
+  updatedByUid: adminUid,
+});
+
 async function createDraftSeries() {
   const adminDb = env.authenticatedContext(adminUid).firestore();
   await assertSucceeds(setDoc(doc(adminDb, 'series', seriesId), {
@@ -65,28 +82,28 @@ async function createDraftSeries() {
   return adminDb;
 }
 
-describe('Website admin episode/counter isolation diagnostics (Android rules reference only)', () => {
-  it('confirms an episode create without the matching parent counter update is rejected', async () => {
+describe('Website admin episode/counter diagnostics (Android rules reference only)', () => {
+  it('allows the complete episode-create and parent-counter batch used by the website service', async () => {
     const db = await createDraftSeries();
-    await assertFails(setDoc(doc(db, 'series', seriesId, 'episodes', episodeId), {
-      episodeId,
-      seriesId,
-      episodeNumber: 1,
-      title: 'Diagnostic episode',
-      synopsis: 'Isolated create check',
-      durationLabel: '1 min',
-      durationSeconds: 60,
-      videoUrl: 'https://res.cloudinary.com/demo/video/upload/v1/episode.mp4',
-      isPublished: true,
-      seriesIsPublished: false,
-      isLockedByDefault: false,
-      unlockCostCoins: 0,
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'series', seriesId, 'episodes', episodeId), episodePayload());
+    batch.update(doc(db, 'series', seriesId), {
+      totalEpisodesCount: 1,
+      publishedEpisodesCount: 1,
+      publishedToAudienceEpisodesCount: 0,
+      lastMutatedEpisodeId: episodeId,
       updatedAtEpochMs: Date.now(),
       updatedByUid: adminUid,
-    }));
+    });
+    await assertSucceeds(batch.commit());
   });
 
-  it('confirms a parent counter increment without the matching episode after-state is rejected', async () => {
+  it('rejects an episode create without the matching parent counter update', async () => {
+    const db = await createDraftSeries();
+    await assertFails(setDoc(doc(db, 'series', seriesId, 'episodes', episodeId), episodePayload()));
+  });
+
+  it('rejects a parent counter increment without the matching episode after-state', async () => {
     const db = await createDraftSeries();
     await assertFails(updateDoc(doc(db, 'series', seriesId), {
       totalEpisodesCount: 1,
