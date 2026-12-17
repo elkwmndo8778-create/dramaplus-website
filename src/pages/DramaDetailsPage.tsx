@@ -149,7 +149,7 @@ export const DramaDetailsPage: React.FC<DramaDetailsPageProps> = ({
                 </dd>
               </div>
             </dl>
-            <p className="text-xs text-[#8F7A7E]">{t.demoCatalogNotice}</p>
+            <p className="text-xs text-[#8F7A7E]">{lang === 'en' ? 'Publication and distribution rights are verified for this title.' : 'تم التحقق من النشر وحقوق التوزيع لهذا العمل.'}</p>
           </div>
         </div>
       </section>

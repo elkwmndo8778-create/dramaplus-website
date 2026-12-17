@@ -6,7 +6,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Smartphone, X } from 'lucide-react';
 import { GenreKey, Language, PageRoute } from './types/drama';
-import { SAMPLE_CATALOG } from './data/catalog';
+import { loadPublicCatalog } from './services/publicCatalogService';
 import { UI_TEXT } from './data/translations';
 import { TopBar } from './components/TopBar';
 import { Footer } from './components/Footer';
@@ -64,18 +64,6 @@ function getInitialRoute(): PageRoute {
   }
 }
 
-function getInitialSeriesId(): string {
-  try {
-    const saved = window.localStorage.getItem(SERIES_STORAGE_KEY);
-    if (saved && SAMPLE_CATALOG.some((s) => s.id === saved)) {
-      return saved;
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return SAMPLE_CATALOG[0].id;
-}
-
 function getInitialEpisodeNum(): number {
   try {
     const saved = Number(window.localStorage.getItem(EPISODE_STORAGE_KEY));
@@ -108,8 +96,9 @@ export default function App() {
   const [lang, setLang] = useState<Language>(getInitialLanguage);
   const [currentRoute, setCurrentRoute] =
     useState<PageRoute>(getInitialRoute);
-  const [selectedSeriesId, setSelectedSeriesId] =
-    useState<string>(getInitialSeriesId);
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string>('');
+  const [publicCatalog, setPublicCatalog] = useState<import('./types/drama').DramaSeries[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [activeEpisodeNumber, setActiveEpisodeNumber] =
     useState<number>(getInitialEpisodeNum);
   const [discoverInitialGenre, setDiscoverInitialGenre] =
@@ -121,6 +110,25 @@ export default function App() {
     useState<boolean>(false);
   const [isMobilePreviewOpen, setIsMobilePreviewOpen] =
     useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    loadPublicCatalog().then((result) => {
+      if (!active) return;
+      if (result.status === 'loaded') {
+        setPublicCatalog(result.catalog);
+        setCatalogStatus('loaded');
+      } else {
+        setPublicCatalog([]);
+        setCatalogStatus('error');
+      }
+    }).catch((error) => {
+      if (!active) return;
+      setPublicCatalog([]);
+      setCatalogStatus('error');
+    });
+    return () => { active = false; };
+  }, []);
 
   // Synchronize HTML dir ("rtl" / "ltr"), lang attributes, and localStorage persistence
   useEffect(() => {
@@ -190,9 +198,7 @@ export default function App() {
 
   // Synchronize document title per route and language
   useEffect(() => {
-    const selectedSeries =
-      SAMPLE_CATALOG.find((s) => s.id === selectedSeriesId) ||
-      SAMPLE_CATALOG[0];
+    const selectedSeries = publicCatalog.find((s) => s.id === selectedSeriesId);
 
     const routeTitles: Record<PageRoute, { en: string; ar: string }> = {
       home: {
@@ -204,12 +210,12 @@ export default function App() {
         ar: 'استكشف المسلسلات | Drama Plus',
       },
       details: {
-        en: `${selectedSeries.title.en} — Series Dossier | Drama Plus`,
-        ar: `${selectedSeries.title.ar} — ملف المسلسل | Drama Plus`,
+        en: `${selectedSeries?.title.en ?? 'Series'} — Series Dossier | Drama Plus`,
+        ar: `${selectedSeries?.title.ar ?? 'المسلسل'} — ملف المسلسل | Drama Plus`,
       },
       watch: {
-        en: `Watch ${selectedSeries.title.en} (Ep. ${activeEpisodeNumber}) | Drama Plus`,
-        ar: `مشاهدة ${selectedSeries.title.ar} (الحلقة ${activeEpisodeNumber}) | Drama Plus`,
+        en: `Watch ${selectedSeries?.title.en ?? 'Series'} (Ep. ${activeEpisodeNumber}) | Drama Plus`,
+        ar: `مشاهدة ${selectedSeries?.title.ar ?? 'المسلسل'} (الحلقة ${activeEpisodeNumber}) | Drama Plus`,
       },
       partnerships: {
         en: 'Partners & Production | Drama Plus',
@@ -234,7 +240,7 @@ export default function App() {
     };
 
     document.title = routeTitles[currentRoute][lang];
-  }, [currentRoute, lang, selectedSeriesId, activeEpisodeNumber]);
+  }, [currentRoute, lang, selectedSeriesId, activeEpisodeNumber, publicCatalog]);
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -278,8 +284,7 @@ export default function App() {
     setLang((prev) => (prev === 'en' ? 'ar' : 'en'));
   };
 
-  const activeSeries =
-    SAMPLE_CATALOG.find((s) => s.id === selectedSeriesId) || SAMPLE_CATALOG[0];
+  const activeSeries = publicCatalog.find((s) => s.id === selectedSeriesId);
   const t = UI_TEXT[lang];
   const isAr = lang === 'ar';
 
@@ -304,7 +309,11 @@ export default function App() {
       >
         <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
           <p className="text-[#D4C5C7] leading-relaxed">
-            {t.demoBanner}
+            {catalogStatus === 'loading'
+              ? (isAr ? 'جاري تحميل مكتبة المحتوى المنشور...' : 'Loading published catalog...')
+              : catalogStatus === 'error'
+                ? (isAr ? 'تعذر تحميل المحتوى المنشور من الخادم.' : 'Published catalog is currently unavailable.')
+                : (isAr ? `المحتوى المنشور: ${publicCatalog.length} مسلسل` : `${publicCatalog.length} published series`)}
           </p>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
@@ -327,10 +336,26 @@ export default function App() {
       </div>
 
       <main className="flex-1">
-        {currentRoute === 'home' && (
+        {catalogStatus === 'loading' && (currentRoute === 'home' || currentRoute === 'discover' || currentRoute === 'details' || currentRoute === 'watch') && (
+          <div className="max-w-[1280px] mx-auto px-4 py-24 text-center text-sm text-[#B8A6A9]">{isAr ? 'جاري تحميل المحتوى المنشور...' : 'Loading published content...'}</div>
+        )}
+        {catalogStatus === 'error' && (currentRoute === 'home' || currentRoute === 'discover' || currentRoute === 'details' || currentRoute === 'watch') && (
+          <div role="alert" className="max-w-[760px] mx-auto px-4 py-24 text-center space-y-3">
+            <h1 className="font-display text-2xl text-white">{isAr ? 'المكتبة غير متاحة حالياً' : 'Catalog temporarily unavailable'}</h1>
+            <p className="text-sm text-[#B8A6A9]">{isAr ? 'لم نتمكن من قراءة المحتوى المنشور من الخادم. لن نعرض بيانات تجريبية بدلاً منه.' : 'Published content could not be loaded. Demo content is not shown as a fallback.'}</p>
+            <button type="button" onClick={() => window.location.reload()} className="px-4 py-2 rounded bg-[#C81E32] text-white text-sm">{isAr ? 'إعادة المحاولة' : 'Retry'}</button>
+          </div>
+        )}
+        {catalogStatus === 'loaded' && publicCatalog.length === 0 && (currentRoute === 'home' || currentRoute === 'discover' || currentRoute === 'details' || currentRoute === 'watch') && (
+          <div className="max-w-[760px] mx-auto px-4 py-24 text-center space-y-3">
+            <h1 className="font-display text-2xl text-white">{isAr ? 'لا توجد مسلسلات منشورة حالياً' : 'No published series yet'}</h1>
+            <p className="text-sm text-[#B8A6A9]">{isAr ? 'ستظهر الأعمال هنا بعد استكمال بياناتها وحقوقها ونشرها من لوحة الإدارة.' : 'Titles will appear here after their metadata and rights are verified and they are published from Admin.'}</p>
+          </div>
+        )}
+        {catalogStatus === 'loaded' && publicCatalog.length > 0 && currentRoute === 'home' && (
           <HomePage
             lang={lang}
-            catalog={SAMPLE_CATALOG}
+            catalog={publicCatalog}
             onSelectSeries={handleSelectSeries}
             onWatchSeries={handleWatchSeries}
             onNavigateDiscoverWithGenre={handleNavigateDiscoverWithGenre}
@@ -338,18 +363,18 @@ export default function App() {
           />
         )}
 
-        {currentRoute === 'discover' && (
+        {catalogStatus === 'loaded' && publicCatalog.length > 0 && currentRoute === 'discover' && (
           <DiscoverPage
             key={discoverInitialGenre}
             lang={lang}
-            catalog={SAMPLE_CATALOG}
+            catalog={publicCatalog}
             initialGenre={discoverInitialGenre}
             onSelectSeries={handleSelectSeries}
             onWatchSeries={handleWatchSeries}
           />
         )}
 
-        {currentRoute === 'details' && (
+        {catalogStatus === 'loaded' && activeSeries && currentRoute === 'details' && (
           <DramaDetailsPage
             lang={lang}
             series={activeSeries}
@@ -358,7 +383,7 @@ export default function App() {
           />
         )}
 
-        {currentRoute === 'watch' && (
+        {catalogStatus === 'loaded' && activeSeries && currentRoute === 'watch' && (
           <WatchPage
             lang={lang}
             series={activeSeries}

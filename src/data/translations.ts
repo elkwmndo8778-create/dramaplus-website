@@ -235,7 +235,7 @@ export const UI_TEXT: Record<
       mobilePreviewBtn: 'Mobile Header & Footer Preview',
     },
     demoBanner:
-      'Demonstration Catalog Notice · All titles, posters, and interactive episode previews represent sample distribution content.',
+      'Official catalog · Titles are displayed only after publication and rights verification.',
     hero: {
       kicker: 'Kuwait City · Short-Drama Distribution & Streaming Network',
       featuredLabel: 'Featured Demonstration Series',
@@ -263,7 +263,7 @@ export const UI_TEXT: Record<
     discover: {
       title: 'Discover Series',
       subtitle:
-        'Search and filter the Drama Plus sample distribution catalog by genre, licensing structure, or production keywords.',
+        'Search and filter published Drama Plus titles by genre, licensing structure, or production keywords.',
       searchPlaceholder: 'Search by title, director, theme, or cast...',
       genreFilterLabel: 'Genre',
       licensingFilterLabel: 'Distribution Model',
@@ -271,7 +271,7 @@ export const UI_TEXT: Record<
       exclusiveLicensing: 'Exclusive License',
       revenueShareLicensing: 'Revenue Share',
       resultsCount: (count: number) =>
-        `Showing ${count} demonstration ${count === 1 ? 'series' : 'series'}`,
+        `Showing ${count} published ${count === 1 ? 'series' : 'series'}`,
       resetFilters: 'Reset Filters',
       noResultsTitle: 'No matching drama series found',
       noResultsBody:
@@ -490,7 +490,7 @@ export const UI_TEXT: Record<
       mobilePreviewBtn: 'معاينة الهيدر والفوتر على شاشة الهاتف',
     },
     demoBanner:
-      'تنبيه هام: جميع المسلسلات والشخصيات وبيانات الإنتاج وحقوق التوزيع المعروضة في هذا الموقع هي أمثلة تجريبية وتوضيحية فقط، وليست محتوى مرخصاً أو شراكات مؤكدة.',
+      'الكتالوج الرسمي · لا تظهر الأعمال إلا بعد التحقق من بياناتها وحقوقها واعتماد نشرها.',
     hero: {
       kicker: 'مدينة الكويت · شبكة توزيع وبث الدراما القصيرة',
       featuredLabel: 'عمل درامي مميز (مثال تجريبي)',
@@ -518,14 +518,14 @@ export const UI_TEXT: Record<
     discover: {
       title: 'استكشف المسلسلات',
       subtitle:
-        'ابحث وصفِّ كتالوج التوزيع التجريبي في دراما بلس حسب التصنيف أو نموذج الترخيص أو الكلمات المفتاحية.',
+        'ابحث وصفِّ الأعمال المنشورة في دراما بلس حسب التصنيف أو نموذج الترخيص أو الكلمات المفتاحية.',
       searchPlaceholder: 'ابحث بالعنوان، المخرج، الموضوع، أو طاقم التمثيل...',
       genreFilterLabel: 'التصنيف',
       licensingFilterLabel: 'نموذج التوزيع',
       allLicensing: 'جميع الاتفاقيات',
       exclusiveLicensing: 'ترخيص حصري',
       revenueShareLicensing: 'تقاسم الإيرادات',
-      resultsCount: (count: number) => `عرض ${count} من المسلسلات التجريبية`,
+      resultsCount: (count: number) => `عرض ${count} من المسلسلات المنشورة`,
       resetFilters: 'إعادة ضبط الفلاتر',
       noResultsTitle: 'لم يتم العثور على أعمال مطابقة',
       noResultsBody:

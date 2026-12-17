@@ -43,6 +43,7 @@ export interface Episode {
   sceneLocation: BilingualText;
   lightingMood: 'crimson' | 'amber' | 'obsidian' | 'burgundy';
   subtitles: SubtitleCue[];
+  videoUrl?: string;
 }
 
 export interface DramaSeries {
