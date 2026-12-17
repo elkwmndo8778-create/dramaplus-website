@@ -161,6 +161,31 @@ describe('Drama Plus publication lifecycle Firestore rules (reference rules only
     await assertFails(audienceStep(ownerUid, 'episode-1', true, 'published', 1));
   });
 
+  it('allows descriptive metadata edits on a published series while locking publication seals and counters', async () => {
+    await seedLifecycle('published', [{ id: 'episode-1', number: 1, audience: true }]);
+    const db = env.authenticatedContext(ownerUid).firestore();
+    const seriesRef = doc(db, 'series', seriesId);
+
+    await assertSucceeds(updateDoc(seriesRef, {
+      title: 'Updated Published Title',
+      description: 'Updated descriptive metadata for the published catalog.',
+      updatedAtEpochMs: Date.now(),
+      updatedByUid: ownerUid,
+    }));
+
+    await assertFails(updateDoc(seriesRef, {
+      isPublished: false,
+      updatedAtEpochMs: Date.now(),
+      updatedByUid: ownerUid,
+    }));
+
+    await assertFails(updateDoc(seriesRef, {
+      publishedEpisodesCount: 0,
+      updatedAtEpochMs: Date.now(),
+      updatedByUid: ownerUid,
+    }));
+  });
+
   it('prevents publishing a series with zero approved episodes', async () => {
     await seedLifecycle('draft', []);
     const db = env.authenticatedContext(ownerUid).firestore();
