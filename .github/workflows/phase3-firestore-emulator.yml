@@ -8,6 +8,7 @@ on:
       - 'firebase.phase3-emulator.json'
       - 'firestore.phase3-test.rules'
       - 'src/services/__tests__/phase3FirestoreRules.emulator.test.ts'
+      - 'src/types/firebase-rules-unit-testing.d.ts'
       - '.github/workflows/phase3-firestore-emulator.yml'
   pull_request:
     branches:
@@ -48,7 +49,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install isolated emulator test tooling
-        run: npm install --no-save --no-package-lock firebase-tools @firebase/rules-unit-testing firebase
+        run: npm install --legacy-peer-deps --no-save --no-package-lock firebase-tools @firebase/rules-unit-testing firebase
 
       - name: Run Firestore Emulator contract tests
         env:
