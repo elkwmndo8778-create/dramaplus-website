@@ -231,7 +231,7 @@ test('Schema warnings still fire when required draft, publishing, or published k
   assert.deepEqual(validPublished.schemaWarnings, []);
 });
 
-test('Admin portal subtitles reflect Primary Owner Verification + Read-Only Catalog (AR & EN) while staying Fail-Closed', () => {
+test('Admin portal reflects verified admin access and content management (AR & EN) while staying Fail-Closed', () => {
   const arHtml = renderToString(
     React.createElement(AdminPortalPage, { lang: 'ar', onBackToSite: () => {} })
   );
@@ -239,8 +239,8 @@ test('Admin portal subtitles reflect Primary Owner Verification + Read-Only Cata
     React.createElement(AdminPortalPage, { lang: 'en', onBackToSite: () => {} })
   );
 
-  assert.ok(arHtml.includes('التحقق من المالك الأساسي + كتالوج الإدارة (قراءة فقط)'));
-  assert.ok(enHtml.includes('Primary Owner Verification + Read-Only Catalog'));
+  assert.ok(arHtml.includes('التحقق الإداري + إدارة المحتوى'));
+  assert.ok(enHtml.includes('Verified Admin Access + Content Management'));
   assert.equal(arHtml.includes('المرحلة الأولى'), false);
   assert.equal(enHtml.includes('Phase 1'), false);
 
@@ -252,7 +252,7 @@ test('Admin portal subtitles reflect Primary Owner Verification + Read-Only Cata
     path.resolve(process.cwd(), 'src/pages/AdminPortalPage.tsx'),
     'utf8'
   );
-  assert.ok(portalSrc.includes('Primary Owner Verification + Read-Only Catalog'));
+  assert.ok(portalSrc.includes('Verified Admin Access + Content Management'));
 });
 
 test('parseAdminEnabled remains unchanged in this phase as instructed', () => {
