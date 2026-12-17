@@ -1,11 +1,9 @@
-import { collection, getDocsFromServer } from 'firebase/firestore';
+import { collection, getDocsFromServer, query, where } from 'firebase/firestore';
 import { getFirebaseClient } from '../lib/firebaseClient';
 import { AdminCatalogEpisodeRecord, AdminCatalogSeriesRecord } from '../types/adminCatalog';
 import { DramaSeries, Episode, GenreKey } from '../types/drama';
 import {
-  createFirestoreAdminCatalogReader,
   filterPublicCatalogSeries,
-  isLegacyDemoEpisode,
   parseAdminEpisodeDocument,
   parseAdminSeriesDocument,
 } from './adminCatalogService';
@@ -118,14 +116,14 @@ export async function loadPublicCatalog(): Promise<PublicCatalogResult> {
   }
   try {
     const db = client.db;
-    const seriesSnap = await getDocsFromServer(collection(db, 'series'));
+    const seriesQuery = query(\n      collection(db, 'series'),\n      where('publicCatalogEligible', '==', true),\n      where('isPublished', '==', true),\n      where('publicationStatus', '==', 'published'),\n      where('rightsExpireAtEpochMs', '>', Date.now())\n    );\n    const seriesSnap = await getDocsFromServer(seriesQuery);
     const rawSeries = seriesSnap.docs.map((item) => ({
       id: item.id,
       data: item.data() as Record<string, unknown>,
     }));
     const reader = createFirestoreAdminCatalogReader(db);
     const parsed = await Promise.all(rawSeries.map(async (raw) => {
-      const episodesRaw = await reader.listEpisodes(raw.id);
+      const episodesQuery = query(\n        collection(db, 'series', raw.id, 'episodes'),\n        where('isPublished', '==', true),\n        where('seriesIsPublished', '==', true)\n      );\n      const episodesSnap = await getDocsFromServer(episodesQuery);\n      const episodesRaw = episodesSnap.docs.map((item) => ({ id: item.id, data: item.data() as Record<string, unknown> }));
       const episodes = episodesRaw.map((item) => parseAdminEpisodeDocument(raw.id, item.id, item.data));
       return parseAdminSeriesDocument(raw.id, raw.data, episodes, null, { status: 'missing' });
     }));
@@ -133,7 +131,7 @@ export async function loadPublicCatalog(): Promise<PublicCatalogResult> {
       !series.isLegacyDemo &&
       series.episodesLoadError === null &&
       series.episodes.filter((ep) => ep.isPublished).length === series.publishedToAudienceEpisodesCount &&
-      series.episodes.filter((ep) => ep.isPublished).every((ep) => !isLegacyDemoEpisode(ep.id, series.id) && ep.seriesIsPublished && trustedVideoUrl(ep.videoUrl))
+      series.episodes.filter((ep) => ep.isPublished).every((ep) => ep.seriesIsPublished && trustedVideoUrl(ep.videoUrl))
     );
     return { status: 'loaded', catalog: eligible.map(mapSeries).filter((item): item is DramaSeries => item !== null) };
   } catch (error) {
