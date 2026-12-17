@@ -36,5 +36,7 @@ jobs:
           else
             echo "No Node test files found; skipping."
           fi
+      - name: Firestore Rules Emulator tests (reference rules only)
+        run: npx firebase emulators:exec --only firestore --project demo-dramaplus-admin-rules "npx tsx --test tests/firestore-admin-content.rules.test.ts"
       - name: Production build
         run: npm run build
