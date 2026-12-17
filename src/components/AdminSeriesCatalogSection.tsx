@@ -17,6 +17,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import {
+  getAdminProductionCompatibility,
   loadAdminSeriesCatalog,
   resolveAdminCatalogEmptyState,
 } from '../services/adminCatalogService';
@@ -236,11 +237,25 @@ export const AdminSeriesRightsPanel: React.FC<AdminSeriesRightsPanelProps> = ({
       )}
 
       {rights.status === 'error' && (
-        <p className="text-xs text-[#FCA5A5]">
-          {isAr
-            ? `تعذّرت قراءة وثيقة الحقوق (${rights.errorCode}): ${rights.message}`
-            : `Unable to read series_rights (${rights.errorCode}): ${rights.message}`}
-        </p>
+        <div
+          role="status"
+          data-testid={rights.errorCode.toLowerCase().includes('permission-denied') ? 'rights-access-denied' : 'rights-read-error'}
+          className="rounded-lg bg-[#2A0B14] border border-[#68192C] p-3 space-y-1"
+        >
+          <p className="text-xs font-semibold text-[#FCA5A5]">
+            {rights.errorCode.toLowerCase().includes('permission-denied')
+              ? isAr ? 'الوصول إلى وثيقة الحقوق محظور بواسطة قواعد Firestore' : 'Firestore rules deny access to the rights document'
+              : isAr ? 'تعذّرت قراءة وثيقة الحقوق' : 'Unable to read the rights document'}
+          </p>
+          <p className="text-xs text-[#E5C9CE]">
+            {rights.errorCode.toLowerCase().includes('permission-denied')
+              ? isAr
+                ? 'هذه الحالة مختلفة عن عدم وجود الوثيقة: الخادم رفض القراءة. لن نصنّفها كمستند مفقود ولن نحاول إنشاءه أو تعديله.'
+                : 'This is not a missing document: the server rejected the read. It will not be classified as missing, created, or modified.'
+              : rights.message}
+          </p>
+          <p dir="ltr" className="text-[10px] font-mono text-[#D6B99E]">Code: {rights.errorCode}</p>
+        </div>
       )}
 
       {rights.status === 'loaded' && (
@@ -646,6 +661,58 @@ export const AdminSeriesCatalogSection: React.FC<
           <span>{isAr ? 'تحديث القائمة' : 'Refresh Catalog'}</span>
         </button>
       </div>
+
+      <section
+        data-testid="admin-production-compatibility"
+        aria-labelledby="admin-production-compatibility-title"
+        className="rounded-2xl bg-[#1B1008] border border-[#6E4412] p-4 space-y-3"
+      >
+        <div className="flex items-start gap-2">
+          <ShieldAlert className="w-4 h-4 text-[#FCD34D] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h3 id="admin-production-compatibility-title" className="text-sm font-bold text-[#FDE68A]">
+              {isAr ? 'بوابة توافق قواعد الإنتاج' : 'Production Rules Compatibility Gate'}
+            </h3>
+            <p className="text-xs text-[#EADFD8] leading-relaxed">
+              {isAr
+                ? 'تقرير ثابت مبني على قواعد Firestore المنشورة التي زوّدنا بها مالك المشروع. لا ينفّذ فحص كتابة أو يغيّر البيانات أو القواعد.'
+                : 'Static report based on the deployed Firestore rules supplied by the project owner. It performs no write probe and changes no data or rules.'}
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          {getAdminProductionCompatibility().map((item) => (
+            <div key={item.area} data-compatibility-area={item.area} className="rounded-xl bg-[#0B0508] border border-[#3B2816] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-white">
+                  {item.area === 'series' ? isAr ? 'المسلسلات' : 'Series' : item.area === 'episodes' ? isAr ? 'الحلقات' : 'Episodes' : isAr ? 'حقوق المسلسلات' : 'Series Rights'}
+                </span>
+                <span className="text-[10px] font-semibold text-[#FCD34D]">
+                  {item.status === 'access_denied' ? isAr ? 'الوصول محظور' : 'Access Denied' : isAr ? 'مخطط محدود' : 'Restricted Schema'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#C9B9BC] leading-relaxed">{isAr ? item.explanationAr : item.explanationEn}</p>
+              {item.allowedFields.length > 0 && (
+                <details className="text-[10px] text-[#A9959A]">
+                  <summary className="cursor-pointer">{isAr ? 'الحقول المسموح بها' : 'Allowed fields'} ({item.allowedFields.length})</summary>
+                  <p dir="ltr" className="font-mono break-all mt-1">{item.allowedFields.join(', ')}</p>
+                </details>
+              )}
+              {item.blockedFields.length > 0 && (
+                <details className="text-[10px] text-[#FCA5A5]">
+                  <summary className="cursor-pointer">{isAr ? 'الحقول/المسارات المتعارضة' : 'Conflicting fields/paths'} ({item.blockedFields.length})</summary>
+                  <p dir="ltr" className="font-mono break-all mt-1">{item.blockedFields.join(', ')}</p>
+                </details>
+              )}
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-[#FDE68A]">
+          {isAr
+            ? 'الإجراء الآمن: عرض فقط. إنشاء/تعديل/حذف/نشر الحلقات والحقوق يظل معطلاً حتى اعتماد مخطط موحّد واختباره على Firebase Emulator.'
+            : 'Safe mode: read-only. Create/edit/delete/publish and rights mutations remain disabled until one canonical schema is approved and tested in Firebase Emulator.'}
+        </p>
+      </section>
 
       {loading && (
         <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
