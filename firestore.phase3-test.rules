@@ -123,7 +123,11 @@ service cloud.firestore {
         allow get, list: if signedIn();
         allow create, update: if isAdmin()
           && exists(/databases/$(database)/documents/series/$(seriesId))
-          && validEpisode(episodeId, seriesId);
+          && validEpisode(episodeId, seriesId)
+          && request.resource.data.seriesIsPublished
+            == getAfter(/databases/$(database)/documents/series/$(seriesId)).data.isPublished
+          && (!request.resource.data.isPublished
+            || getAfter(/databases/$(database)/documents/series/$(seriesId)).data.isPublished == true);
         allow delete: if isAdmin()
           && resource.data.isPublished == false;
       }
