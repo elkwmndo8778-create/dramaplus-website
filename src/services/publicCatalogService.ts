@@ -116,14 +116,26 @@ export async function loadPublicCatalog(): Promise<PublicCatalogResult> {
   }
   try {
     const db = client.db;
-    const seriesQuery = query(\n      collection(db, 'series'),\n      where('publicCatalogEligible', '==', true),\n      where('isPublished', '==', true),\n      where('publicationStatus', '==', 'published'),\n      where('rightsExpireAtEpochMs', '>', Date.now())\n    );\n    const seriesSnap = await getDocsFromServer(seriesQuery);
+    const seriesQuery = query(
+      collection(db, 'series'),
+      where('publicCatalogEligible', '==', true),
+      where('isPublished', '==', true),
+      where('publicationStatus', '==', 'published'),
+      where('rightsExpireAtEpochMs', '>', Date.now())
+    );
+    const seriesSnap = await getDocsFromServer(seriesQuery);
     const rawSeries = seriesSnap.docs.map((item) => ({
       id: item.id,
       data: item.data() as Record<string, unknown>,
     }));
-    const reader = createFirestoreAdminCatalogReader(db);
     const parsed = await Promise.all(rawSeries.map(async (raw) => {
-      const episodesQuery = query(\n        collection(db, 'series', raw.id, 'episodes'),\n        where('isPublished', '==', true),\n        where('seriesIsPublished', '==', true)\n      );\n      const episodesSnap = await getDocsFromServer(episodesQuery);\n      const episodesRaw = episodesSnap.docs.map((item) => ({ id: item.id, data: item.data() as Record<string, unknown> }));
+      const episodesQuery = query(
+        collection(db, 'series', raw.id, 'episodes'),
+        where('isPublished', '==', true),
+        where('seriesIsPublished', '==', true)
+      );
+      const episodesSnap = await getDocsFromServer(episodesQuery);
+      const episodesRaw = episodesSnap.docs.map((item) => ({ id: item.id, data: item.data() as Record<string, unknown> }));
       const episodes = episodesRaw.map((item) => parseAdminEpisodeDocument(raw.id, item.id, item.data));
       return parseAdminSeriesDocument(raw.id, raw.data, episodes, null, { status: 'missing' });
     }));
