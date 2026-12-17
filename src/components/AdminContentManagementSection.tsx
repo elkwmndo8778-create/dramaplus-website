@@ -48,9 +48,9 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
     finally { setBusy(false); }
   }
 
-  const updateSeriesField = <K extends keyof AdminSeriesDraftInput>(key: K, value: AdminSeriesDraftInput[K]) =>
+  const updateSeriesField = <K extends keyof AdminSeriesDraftInput,>(key: K, value: AdminSeriesDraftInput[K]) =>
     setSeries(prev => ({ ...prev, [key]: value }));
-  const updateEpisodeField = <K extends keyof AdminEpisodeInput>(key: K, value: AdminEpisodeInput[K]) =>
+  const updateEpisodeField = <K extends keyof AdminEpisodeInput,>(key: K, value: AdminEpisodeInput[K]) =>
     setEpisode(prev => ({ ...prev, [key]: value }));
 
   return (
