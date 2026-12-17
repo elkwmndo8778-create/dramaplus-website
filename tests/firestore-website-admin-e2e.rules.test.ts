@@ -7,7 +7,7 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 
 const projectId = 'demo-dramaplus-admin-rules';
 const ownerUid = 'primary-owner-test';
@@ -140,7 +140,7 @@ describe('Website admin publication contract against the Android Firestore rules
     });
     unpublishBatch.update(doc(adminDb, 'series', seriesId), {
       isPublished: false,
-      publicationStatus: 'draft',
+      publicationStatus: 'unpublishing',
       publicCatalogEligible: false,
       rightsExpireAtEpochMs: 0,
       publishedToAudienceEpisodesCount: 0,
@@ -151,9 +151,16 @@ describe('Website admin publication contract against the Android Firestore rules
     await assertSucceeds(unpublishBatch.commit());
 
     await assertSucceeds(updateDoc(doc(adminDb, 'series', seriesId), {
-      title: 'End-to-end fixture retained',
+      publicationStatus: 'draft',
       updatedAtEpochMs: Date.now(),
       updatedByUid: adminUid,
     }));
+
+    const retainedSeries = await getDoc(doc(adminDb, 'series', seriesId));
+    const retainedEpisode = await getDoc(doc(adminDb, 'series', seriesId, 'episodes', episodeId));
+    assert.equal(retainedSeries.exists(), true);
+    assert.equal(retainedEpisode.exists(), true);
+    assert.equal(retainedSeries.data()?.publicationStatus, 'draft');
+    assert.equal(retainedSeries.data()?.totalEpisodesCount, 1);
   });
 });
