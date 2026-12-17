@@ -6,7 +6,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Smartphone, X } from 'lucide-react';
 import { GenreKey, Language, PageRoute } from './types/drama';
-import { SAMPLE_CATALOG } from './data/catalog';
+import { loadPublicCatalog } from './services/publicCatalogService';
 import { UI_TEXT } from './data/translations';
 import { TopBar } from './components/TopBar';
 import { Footer } from './components/Footer';
@@ -108,8 +108,10 @@ export default function App() {
   const [lang, setLang] = useState<Language>(getInitialLanguage);
   const [currentRoute, setCurrentRoute] =
     useState<PageRoute>(getInitialRoute);
-  const [selectedSeriesId, setSelectedSeriesId] =
-    useState<string>(getInitialSeriesId);
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string>('');
+  const [publicCatalog, setPublicCatalog] = useState<import('./types/drama').DramaSeries[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [catalogError, setCatalogError] = useState<string>('');
   const [activeEpisodeNumber, setActiveEpisodeNumber] =
     useState<number>(getInitialEpisodeNum);
   const [discoverInitialGenre, setDiscoverInitialGenre] =
@@ -234,7 +236,7 @@ export default function App() {
     };
 
     document.title = routeTitles[currentRoute][lang];
-  }, [currentRoute, lang, selectedSeriesId, activeEpisodeNumber]);
+  }, [currentRoute, lang, selectedSeriesId, activeEpisodeNumber, publicCatalog]);
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -304,7 +306,7 @@ export default function App() {
       >
         <div className="max-w-[1280px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
           <p className="text-[#D4C5C7] leading-relaxed">
-            {t.demoBanner}
+            {catalogStatus === 'loading'\n              ? (isAr ? 'جاري تحميل مكتبة المحتوى المنشور...' : 'Loading published catalog...')\n              : catalogStatus === 'error'\n                ? (isAr ? 'تعذر تحميل المحتوى المنشور من الخادم.' : 'Published catalog is currently unavailable.')\n                : (isAr ? `المحتوى المنشور: ${publicCatalog.length} مسلسل` : `${publicCatalog.length} published series`)}
           </p>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
@@ -327,10 +329,10 @@ export default function App() {
       </div>
 
       <main className="flex-1">
-        {currentRoute === 'home' && (
+        {catalogStatus === 'loading' && (currentRoute === 'home' || currentRoute === 'discover' || currentRoute === 'details' || currentRoute === 'watch') && (\n          <div className=\"max-w-[1280px] mx-auto px-4 py-24 text-center text-sm text-[#B8A6A9]\">{isAr ? 'جاري تحميل المحتوى المنشور...' : 'Loading published content...'}</div>\n        )}\n        {catalogStatus === 'error' && (currentRoute === 'home' || currentRoute === 'discover' || currentRoute === 'details' || currentRoute === 'watch') && (\n          <div role=\"alert\" className=\"max-w-[760px] mx-auto px-4 py-24 text-center space-y-3\">\n            <h1 className=\"font-display text-2xl text-white\">{isAr ? 'المكتبة غير متاحة حالياً' : 'Catalog temporarily unavailable'}</h1>\n            <p className=\"text-sm text-[#B8A6A9]\">{isAr ? 'لم نتمكن من قراءة المحتوى المنشور من الخادم. لن نعرض بيانات تجريبية بدلاً منه.' : 'Published content could not be loaded. Demo content is not shown as a fallback.'}</p>\n            <button type=\"button\" onClick={() => window.location.reload()} className=\"px-4 py-2 rounded bg-[#C81E32] text-white text-sm\">{isAr ? 'إعادة المحاولة' : 'Retry'}</button>\n          </div>\n        )}\n        {catalogStatus === 'loaded' && publicCatalog.length === 0 && (currentRoute === 'home' || currentRoute === 'discover' || currentRoute === 'details' || currentRoute === 'watch') && (\n          <div className=\"max-w-[760px] mx-auto px-4 py-24 text-center space-y-3\">\n            <h1 className=\"font-display text-2xl text-white\">{isAr ? 'لا توجد مسلسلات منشورة حالياً' : 'No published series yet'}</h1>\n            <p className=\"text-sm text-[#B8A6A9]\">{isAr ? 'ستظهر الأعمال هنا بعد استكمال بياناتها وحقوقها ونشرها من لوحة الإدارة.' : 'Titles will appear here after their metadata and rights are verified and they are published from Admin.'}</p>\n          </div>\n        )}\n        {catalogStatus === 'loaded' && publicCatalog.length > 0 && currentRoute === 'home' && (
           <HomePage
             lang={lang}
-            catalog={SAMPLE_CATALOG}
+            catalog={publicCatalog}
             onSelectSeries={handleSelectSeries}
             onWatchSeries={handleWatchSeries}
             onNavigateDiscoverWithGenre={handleNavigateDiscoverWithGenre}
@@ -338,7 +340,7 @@ export default function App() {
           />
         )}
 
-        {currentRoute === 'discover' && (
+        {catalogStatus === 'loaded' && publicCatalog.length > 0 && currentRoute === 'discover' && (
           <DiscoverPage
             key={discoverInitialGenre}
             lang={lang}
@@ -349,7 +351,7 @@ export default function App() {
           />
         )}
 
-        {currentRoute === 'details' && (
+        {catalogStatus === 'loaded' && activeSeries && currentRoute === 'details' && (
           <DramaDetailsPage
             lang={lang}
             series={activeSeries}
@@ -358,7 +360,7 @@ export default function App() {
           />
         )}
 
-        {currentRoute === 'watch' && (
+        {catalogStatus === 'loaded' && activeSeries && currentRoute === 'watch' && (
           <WatchPage
             lang={lang}
             series={activeSeries}
