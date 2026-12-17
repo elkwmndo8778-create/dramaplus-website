@@ -259,6 +259,7 @@ export async function saveAdminSeriesRights(
   const seriesRef = doc(db, 'series', seriesId);
   const seriesSnapshot = await getDocFromServer(seriesRef);
   if (!seriesSnapshot.exists()) throw new Error('SERIES_NOT_FOUND');
+  assertDraftSeries(seriesSnapshot.data() as Record<string, unknown>);
   const rightsRef = doc(db, 'series_rights', seriesId);
   const now = Date.now();
   const payload: Record<string, unknown> = {
