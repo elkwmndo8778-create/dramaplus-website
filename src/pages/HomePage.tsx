@@ -6,7 +6,7 @@ import {
   Language,
   PageRoute,
 } from '../types/drama';
-import { GENRE_CATEGORIES, HERO_BACKDROP_URL } from '../data/catalog';
+import { GENRE_CATEGORIES } from '../data/catalog';
 import { UI_TEXT } from '../data/translations';
 import { DramaCard } from '../components/DramaCard';
 import { ResilientImage } from '../components/ResilientImage';
@@ -41,7 +41,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="relative min-h-[540px] lg:min-h-[620px] flex items-end">
           <div className="absolute inset-0">
             <ResilientImage
-              src={HERO_BACKDROP_URL}
+              src={heroSeries.backdropUrl}
               alt={heroSeries.title[lang]}
               className="w-full h-full object-cover object-center"
             />
@@ -128,7 +128,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         {/* Quiet Demonstration Catalog Notice Bar */}
         <div className="bg-[#0E0507] border-t border-[#220E13] px-4 sm:px-8 py-2.5">
           <div className="max-w-[1280px] mx-auto text-xs text-[#9E888C]">
-            {t.demoBanner}
+            {lang === 'en' ? 'Only verified and published titles are listed in this catalog.' : 'يعرض هذا الكتالوج الأعمال التي تم التحقق منها ونشرها فقط.'}
           </div>
         </div>
       </section>
@@ -191,7 +191,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="flex items-center justify-between text-xs text-[#8F7A7E] font-mono-tabular">
                     <span>0{idx + 1}</span>
                     <span>
-                      {count} {lang === 'en' ? 'Sample Series' : 'عمل نموذجي'}
+                      {count} {lang === 'en' ? 'Published Series' : 'عمل منشور'}
                     </span>
                   </div>
                   <h3 className="font-display text-lg font-semibold text-white group-hover:text-[#F59E0B] transition-colors">
