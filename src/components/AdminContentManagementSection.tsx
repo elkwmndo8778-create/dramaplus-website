@@ -242,7 +242,7 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
         </div>
         <label className={labelClass}>{ar ? 'انتهاء الترخيص (اختياري، اتركه فارغاً للدائم)' : 'License expiry (optional; blank means perpetual)'}<input type="number" min={rights.licenseValidFromEpochMs + 1} className={fieldClass} value={rights.licenseExpiresAtEpochMs ?? ''} onChange={e => setRights({...rights, licenseExpiresAtEpochMs:e.target.value ? Number(e.target.value) : null})} /></label>
         {rightsRequiredFieldsMissing && <p role="alert" className="text-xs text-[#FCD34D]">{ar ? 'بعض الحقول الإلزامية غير موجودة في السجل الحالي. أكملها يدوياً قبل الحفظ.' : 'The existing record is missing required fields. Complete them manually before saving.'}</p>}
-        <button disabled={busy || rightsRequiredFieldsMissing} className="inline-flex items-center gap-2 rounded-xl bg-[#8A5A16] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{ar ? 'حفظ الحقوق' : 'Save Rights'}</button>
+        <button disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#8A5A16] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{ar ? 'حفظ الحقوق' : 'Save Rights'}</button>
       </form>}
       <p className="flex items-start gap-2 text-[11px] leading-5 text-[#A9959A]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#86EFAC]" />{ar ? 'الحفظ لا ينشر المحتوى تلقائياً. النشر وسحب النشر لهما دورة ذرّية مستقلة، وسيظلان معطلين حتى اكتمال تنفيذ واختبار انتقالات النشر.' : 'Saving does not publish content. Publish and unpublish use a separate atomic lifecycle and remain disabled until that workflow is implemented and tested.'}</p>
     </section>
