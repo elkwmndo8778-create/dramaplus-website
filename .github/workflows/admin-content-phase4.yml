@@ -9,7 +9,11 @@ on:
       - main
     paths:
       - "src/**"
+      - "tests/**"
+      - "docs/reference/android-schema/**"
       - "package.json"
+      - "firebase.json"
+      - "tsconfig*.json"
       - ".github/workflows/admin-content-phase4.yml"
 
 permissions:
@@ -37,6 +41,6 @@ jobs:
             echo "No Node test files found; skipping."
           fi
       - name: Firestore Rules Emulator tests (reference rules only)
-        run: npx firebase emulators:exec --only firestore --project demo-dramaplus-admin-rules "npx tsx --test tests/*.test.ts"
+        run: npx firebase emulators:exec --only firestore --project demo-dramaplus-admin-rules "npx tsx --test --test-concurrency=1 tests/*.test.ts"
       - name: Production build
         run: npm run build
