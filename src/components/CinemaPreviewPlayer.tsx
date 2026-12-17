@@ -546,7 +546,7 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Quiet Unboxed Demonstration Engine Notice */}
