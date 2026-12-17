@@ -30,6 +30,29 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const t = UI_TEXT[lang];
   const heroSeries = catalog[0];
+  if (!heroSeries) {
+    return (
+      <main className="min-h-[60vh] flex items-center justify-center px-4 py-20">
+        <section className="max-w-xl text-center space-y-4" aria-live="polite">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+            {lang === 'en' ? 'The Drama Plus library is being prepared' : 'مكتبة دراما بلس قيد التجهيز'}
+          </h1>
+          <p className="text-sm sm:text-base text-[#B8A6A9] leading-relaxed">
+            {lang === 'en'
+              ? 'There are no verified and published series available at the moment. Please check back soon.'
+              : 'لا توجد حالياً مسلسلات موثقة ومنشورة. يرجى العودة قريباً.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('discover')}
+            className="px-5 py-3 rounded-md bg-[#C81E32] hover:bg-[#DC2626] text-white text-sm font-semibold transition-colors cursor-pointer"
+          >
+            {lang === 'en' ? 'Explore catalog' : 'استكشف الكتالوج'}
+          </button>
+        </section>
+      </main>
+    );
+  }
   const featuredList = catalog.filter((d) => d.isFeatured);
   const latestList = catalog.filter((d) => d.isLatest);
 
