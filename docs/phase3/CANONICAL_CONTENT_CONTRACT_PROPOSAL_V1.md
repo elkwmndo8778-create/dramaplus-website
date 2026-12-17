@@ -130,6 +130,16 @@ A generic owner, admin, or a profile carrying only `isPrimaryOwner: true` withou
 
 Evidence boundary: this decision authorizes the Phase 3 proposal and isolated Emulator fixture only. The richer checked-in Android rules snapshot is a reference, not production deployment evidence. The owner-supplied deployed rules still have no rights match and do not enforce this independent Primary Owner check. Production Firebase rules, admin records, owner_guard data, and Auth claims remain unchanged until separately reviewed and explicitly approved for deployment.
 
+## 5B. Lifecycle and publication validation findings
+
+The isolated Emulator fixture now requires:
+- New series documents to start as draft.
+- Series status transitions to follow draft → published → archived; published cannot revert to draft and archived cannot be reactivated.
+- Publishing to require a valid, currently active rights record, public-catalog eligibility, and at least one published episode.
+- Episode publication metadata to match the parent series state using `getAfter()`, allowing a coordinated atomic batch while rejecting contradictory standalone episode writes.
+
+Important limitation: Firestore Security Rules cannot independently enumerate every affected episode in a subcollection to prove aggregate episode counters are exact. The Emulator rules validate counter ranges and the publication batch contract, but exact counter derivation must be performed in a trusted transactional backend (Cloud Function/Cloud Run) or by a rigorously controlled atomic writer. Do not claim the counters are fully protected until that backend contract and tests exist.
+
 ## 6. Production mismatch matrix
 
 | Area | Owner-supplied deployed rules | Proposed contract | Result |
