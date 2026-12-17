@@ -24,6 +24,12 @@ service cloud.firestore {
         'rightsHolder','licenseType','totalEpisodesCount','publishedEpisodesCount',
         'publishedToAudienceEpisodesCount'
       ])
+      && d.keys().hasOnly(['seriesId','title','category','description','coverKey','rating',
+        'isFeatured','isExclusive','updatedByUid','updatedAtEpochMs',
+        'publicationStatus','isPublished','publicCatalogEligible','releaseYear',
+        'cast','director','ageRating','coverImageUrl','rightsExpireAtEpochMs',
+        'rightsHolder','licenseType','totalEpisodesCount','publishedEpisodesCount',
+        'publishedToAudienceEpisodesCount'])
       && d.seriesId == id
       && d.title is string && d.category is string && d.description is string
       && d.rating is number && d.isFeatured is bool && d.isExclusive is bool
@@ -54,6 +60,9 @@ service cloud.firestore {
         'durationSeconds','videoUrl','isPublished','seriesIsPublished',
         'isLockedByDefault','unlockCostCoins','updatedByUid','updatedAtEpochMs'
       ])
+      && d.keys().hasOnly(['episodeId','seriesId','episodeNumber','title','synopsis','durationLabel',
+        'durationSeconds','videoUrl','isPublished','seriesIsPublished',
+        'isLockedByDefault','unlockCostCoins','updatedByUid','updatedAtEpochMs'])
       && d.episodeId == id && d.seriesId == seriesId
       && d.episodeNumber is int && d.episodeNumber > 0
       && d.durationSeconds is int && d.durationSeconds > 0
@@ -85,9 +94,10 @@ service cloud.firestore {
       }
     }
     match /series_rights/{seriesId} {
-      allow get, list, create, update, delete: if isPrimaryOwner()
-        && (request.method == 'get' || request.method == 'list'
-          || request.resource.data.seriesId == seriesId);
+      allow get, list: if isPrimaryOwner();
+      allow create, update: if isPrimaryOwner()
+        && request.resource.data.seriesId == seriesId;
+      allow delete: if isPrimaryOwner();
     }
     match /{document=**} {
       allow read, write: if false;
