@@ -4,6 +4,7 @@ import { AdminCatalogEpisodeRecord, AdminCatalogSeriesRecord } from '../types/ad
 import { DramaSeries, Episode, GenreKey } from '../types/drama';
 import {
   filterPublicCatalogSeries,
+  isLegacyDemoEpisode,
   parseAdminEpisodeDocument,
   parseAdminSeriesDocument,
 } from './adminCatalogService';
@@ -18,6 +19,14 @@ const GENRE_MAP: Record<string, Exclude<GenreKey, 'all'>> = {
   romance: 'family_dynasty',
   comedy: 'heritage_drama',
   thriller: 'thriller',
+};
+
+const CATEGORY_LABELS: Record<string, { en: string; ar: string }> = {
+  drama: { en: 'Drama', ar: 'دراما' },
+  action: { en: 'Action', ar: 'أكشن' },
+  romance: { en: 'Romance', ar: 'رومانسي' },
+  comedy: { en: 'Comedy', ar: 'كوميديا' },
+  thriller: { en: 'Thriller', ar: 'تشويق' },
 };
 
 function bilingual(value: unknown): { en: string; ar: string } {
@@ -63,9 +72,9 @@ function mapSeries(series: AdminCatalogSeriesRecord): DramaSeries | null {
   const category = GENRE_MAP[series.category];
   const title = bilingual(series.title);
   const synopsis = bilingual(series.description);
-  if (!category || !title.en || !synopsis.en || !/^https:\/\//i.test(series.coverImageUrl)) return null;
+  if (!category || !title.en || !synopsis.en || series.releaseYear === null || !/^https:\/\//i.test(series.coverImageUrl)) return null;
   const episodes = series.episodes
-    .filter((ep) => !ep.isLegacyDemo)
+    .filter((ep) => !ep.isLegacyDemo && !isLegacyDemoEpisode(ep.id, series.id))
     .map(mapEpisode)
     .filter((ep): ep is Episode => ep !== null)
     .sort((a, b) => a.number - b.number);
@@ -75,7 +84,7 @@ function mapSeries(series: AdminCatalogSeriesRecord): DramaSeries | null {
     : series.isExclusive
       ? { en: 'Exclusive License', ar: 'ترخيص حصري' }
       : { en: 'Non-Exclusive License', ar: 'ترخيص غير حصري' };
-  const categoryLabel = { en: series.category, ar: series.category };
+  const categoryLabel = CATEGORY_LABELS[series.category];
   const cast = series.cast.map((name) => bilingual(name)).filter((item) => item.en || item.ar);
   const backdrop = series.coverImageUrl;
   return {
@@ -86,13 +95,13 @@ function mapSeries(series: AdminCatalogSeriesRecord): DramaSeries | null {
     synopsis,
     posterUrl: series.coverImageUrl,
     backdropUrl: backdrop,
-    releaseYear: series.releaseYear ?? 0,
+    releaseYear: series.releaseYear,
     genreKey: category,
     genreLabel: categoryLabel,
     licensingKey: series.isExclusive ? 'exclusive' : 'revenue_share',
     licensingLabel: licenseLabel,
     originLocation: { en: '', ar: '' },
-    productionStudio: bilingual(series.rightsHolder),
+    productionStudio: { en: '', ar: '' },
     director: bilingual(series.director),
     cast,
     audioLanguages: { en: '', ar: '' },
