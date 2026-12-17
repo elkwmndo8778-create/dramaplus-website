@@ -154,8 +154,8 @@ const VerifiedAdminStatusShell: React.FC<{
 
         <div className="rounded-2xl bg-[#160910] border border-[#341623] p-4 text-xs sm:text-sm text-[#D4C5C7] leading-relaxed">
           {isAr
-            ? 'تتيح لوحة الإدارة للمستخدم الإداري المتحقق إضافة وتعديل المسلسلات والحلقات. تظل عمليات النشر وسحب النشر منفصلة حتى اكتمال اختبار دورة النشر الذرّية. وثائق الحقوق لا تظهر إلا للمالك الأساسي. لا يتم تخزين الصلاحيات الإدارية في localStorage أو sessionStorage.'
-            : 'Verified admins can create and edit series and episodes. Publishing and unpublishing remain separate until the atomic publication lifecycle is implemented and tested. Rights documents are shown only to the Primary Owner. Admin privileges are never stored in localStorage or sessionStorage.'}
+            ? 'تتيح لوحة الإدارة للمستخدم الإداري المتحقق إضافة وتعديل المسلسلات والحلقات. تظل أزرار النشر وسحب النشر معطلة لحين التحقق من توافق قواعد Firestore المنشورة مع دورة النشر. وثائق الحقوق لا تظهر إلا للمالك الأساسي. لا يتم تخزين الصلاحيات الإدارية في localStorage أو sessionStorage.'
+            : 'Verified admins can create and edit series and episodes. Publishing and unpublishing controls remain disabled until the deployed Firestore rules are verified against the publication lifecycle. Rights documents are shown only to the Primary Owner. Admin privileges are never stored in localStorage or sessionStorage.'}
         </div>
       </div>
 
