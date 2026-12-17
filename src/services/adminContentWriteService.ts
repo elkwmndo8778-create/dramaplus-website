@@ -7,6 +7,7 @@ import {
   writeBatch,
   collection,
   getDocsFromServer,
+  deleteField,
 } from 'firebase/firestore';
 import { VerifiedAdminProfile } from '../types/adminAuth';
 import { getFirebaseClient } from '../lib/firebaseClient';
@@ -265,6 +266,10 @@ export async function saveAdminSeriesRights(
   if (!seriesSnapshot.exists()) throw new Error('SERIES_NOT_FOUND');
   assertDraftSeries(seriesSnapshot.data() as Record<string, unknown>);
   const rightsRef = doc(db, 'series_rights', seriesId);
+  const existingRightsSnap = await getDocFromServer(rightsRef);
+  const existingRights = existingRightsSnap.exists()
+    ? existingRightsSnap.data() as Record<string, unknown>
+    : {};
   const now = Date.now();
   const payload: Record<string, unknown> = {
     seriesId,
@@ -277,12 +282,16 @@ export async function saveAdminSeriesRights(
     verifiedByUid: actor.uid,
     updatedAtEpochMs: now,
   };
-  if (input.licenseExpiresAtEpochMs != null) payload.licenseExpiresAtEpochMs = input.licenseExpiresAtEpochMs;
-  if (input.contractDocumentSha256 !== undefined) payload.contractDocumentSha256 = input.contractDocumentSha256;
-  if (input.licensorContactEmail !== undefined) payload.licensorContactEmail = input.licensorContactEmail;
-  if (input.internalNotes !== undefined) payload.internalNotes = input.internalNotes;
+  if (input.licenseExpiresAtEpochMs === null) payload.licenseExpiresAtEpochMs = deleteField();
+  else if (input.licenseExpiresAtEpochMs !== undefined) payload.licenseExpiresAtEpochMs = input.licenseExpiresAtEpochMs;
+  else if (existingRights.licenseExpiresAtEpochMs !== undefined) payload.licenseExpiresAtEpochMs = existingRights.licenseExpiresAtEpochMs;
+  for (const key of ['contractDocumentSha256', 'licensorContactEmail', 'internalNotes'] as const) {
+    const supplied = input[key];
+    if (supplied !== undefined) payload[key] = supplied;
+    else if (existingRights[key] !== undefined) payload[key] = existingRights[key];
+  }
   const batch = writeBatch(db);
-  batch.set(rightsRef, payload);
+  batch.set(rightsRef, payload, { merge: true });
   batch.update(seriesRef, {
     rightsHolder,
     licenseType: input.licenseType,
