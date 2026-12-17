@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, type Firestore } from 'firebase/firestore';
 import { readFile } from 'node:fs/promises';
 
 const PROJECT_ID = 'drama-plus-phase3-emulator';
@@ -50,7 +50,7 @@ before(async () => {
 
 beforeEach(async () => {
   await env.clearFirestore();
-  await env.withSecurityRulesDisabled(async (context) => {
+  await env.withSecurityRulesDisabled(async (context: { firestore: () => Firestore }) => {
     const db = context.firestore();
     await setDoc(doc(db, 'admins/owner-1'), { enabled: true, role: 'owner' });
     await setDoc(doc(db, 'admins/admin-1'), { enabled: true, role: 'admin' });
