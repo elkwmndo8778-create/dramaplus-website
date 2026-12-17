@@ -21,6 +21,51 @@ import {
   EpisodeLockMetadataStatus,
 } from '../types/adminCatalog';
 
+
+/**
+ * Read-only compatibility snapshot for the production rules supplied for Phase 3.
+ * This is a documented policy baseline, not a live rules fetch or a write probe.
+ */
+export interface AdminProductionCompatibilityItem {
+  area: 'series' | 'episodes' | 'series_rights';
+  status: 'restricted_schema' | 'access_denied';
+  allowedFields: readonly string[];
+  blockedFields: readonly string[];
+  explanationAr: string;
+  explanationEn: string;
+}
+
+export const ADMIN_PRODUCTION_COMPATIBILITY: readonly AdminProductionCompatibilityItem[] = [
+  {
+    area: 'series',
+    status: 'restricted_schema',
+    allowedFields: ['seriesId', 'title', 'category', 'description', 'coverKey', 'rating', 'isFeatured', 'isExclusive', 'updatedByUid', 'updatedAtEpochMs'],
+    blockedFields: ['publicationStatus', 'isPublished', 'publicCatalogEligible', 'rightsExpireAtEpochMs', 'rightsHolder', 'licenseType', 'totalEpisodesCount', 'publishedEpisodesCount', 'publishedToAudienceEpisodesCount', 'releaseYear', 'cast', 'director', 'ageRating', 'coverImageUrl'],
+    explanationAr: 'قواعد الإنتاج تسمح بقائمة حقول محددة فقط؛ الحقول الإضافية لا يمكن كتابتها وفق hasOnly.',
+    explanationEn: 'Production rules allow an exact field allowlist; additional fields are rejected by hasOnly.',
+  },
+  {
+    area: 'episodes',
+    status: 'restricted_schema',
+    allowedFields: ['episodeId', 'seriesId', 'episodeNumber', 'title', 'synopsis', 'durationLabel', 'videoUrl', 'updatedByUid', 'updatedAtEpochMs'],
+    blockedFields: ['durationSeconds', 'isPublished', 'seriesIsPublished', 'isLockedByDefault', 'unlockCostCoins'],
+    explanationAr: 'مخطط الحلقات المنشور لا يتضمن حقول حالة النشر أو القفل أو تكلفة الفتح.',
+    explanationEn: 'The deployed episode allowlist does not include publication, lock, or unlock-cost metadata.',
+  },
+  {
+    area: 'series_rights',
+    status: 'access_denied',
+    allowedFields: [],
+    blockedFields: ['series_rights/{seriesId}'],
+    explanationAr: 'لا توجد قاعدة match لمسار series_rights؛ قاعدة المنع النهائية تمنع القراءة والكتابة.',
+    explanationEn: 'No match rule exists for series_rights; the final deny-all rule blocks reads and writes.',
+  },
+] as const;
+
+export function getAdminProductionCompatibility(): readonly AdminProductionCompatibilityItem[] {
+  return ADMIN_PRODUCTION_COMPATIBILITY;
+}
+
 export const LEGACY_DEMO_SERIES_ID = 'series_crimson_shadow';
 export const LEGACY_DEMO_SERIES_TIMESTAMP_MS = 1794685463901;
 export const LEGACY_DEMO_EPISODE_ID = 'series_crimson_shadow_ep_5_3846';
