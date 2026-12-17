@@ -210,12 +210,12 @@ export default function App() {
         ar: 'استكشف المسلسلات | Drama Plus',
       },
       details: {
-        en: `${selectedSeries.title.en} — Series Dossier | Drama Plus`,
-        ar: `${selectedSeries.title.ar} — ملف المسلسل | Drama Plus`,
+        en: `${selectedSeries?.title.en ?? 'Series'} — Series Dossier | Drama Plus`,
+        ar: `${selectedSeries?.title.ar ?? 'المسلسل'} — ملف المسلسل | Drama Plus`,
       },
       watch: {
-        en: `Watch ${selectedSeries.title.en} (Ep. ${activeEpisodeNumber}) | Drama Plus`,
-        ar: `مشاهدة ${selectedSeries.title.ar} (الحلقة ${activeEpisodeNumber}) | Drama Plus`,
+        en: `Watch ${selectedSeries?.title.en ?? 'Series'} (Ep. ${activeEpisodeNumber}) | Drama Plus`,
+        ar: `مشاهدة ${selectedSeries?.title.ar ?? 'المسلسل'} (الحلقة ${activeEpisodeNumber}) | Drama Plus`,
       },
       partnerships: {
         en: 'Partners & Production | Drama Plus',
