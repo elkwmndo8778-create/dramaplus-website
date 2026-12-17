@@ -8,7 +8,7 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, writeBatch, getDoc } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, getDoc, updateDoc } from 'firebase/firestore';
 
 const projectId = 'demo-dramaplus-admin-rules';
 const ownerUid = 'primary-owner-test';
@@ -159,6 +159,19 @@ describe('Drama Plus publication lifecycle Firestore rules (reference rules only
   it('rejects final publication when the matching rights document is missing', async () => {
     await seedLifecycle('draft', [{ id: 'episode-1', number: 1, audience: false }], false);
     await assertFails(audienceStep(ownerUid, 'episode-1', true, 'published', 1));
+  });
+
+  it('prevents publishing a series with zero approved episodes', async () => {
+    await seedLifecycle('draft', []);
+    const db = env.authenticatedContext(ownerUid).firestore();
+    await assertFails(updateDoc(doc(db, 'series', seriesId), {
+      isPublished: true,
+      publicationStatus: 'published',
+      publicCatalogEligible: true,
+      rightsExpireAtEpochMs: expiry,
+      updatedAtEpochMs: Date.now(),
+      updatedByUid: ownerUid,
+    }));
   });
 
   it('unpublishes multiple audience episodes in reverse order and keeps counters synchronized', async () => {
