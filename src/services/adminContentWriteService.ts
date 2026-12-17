@@ -347,6 +347,7 @@ export async function publishAdminSeries(
       updatedByUid: actor.uid,
     });
     await batch.commit();
+    currentStatus = finalStep ? 'draft' : 'unpublishing';
   }
   if (audienceEpisodes.length === 1 && series.publicationStatus !== 'unpublishing') {
     await updateDoc(seriesRef, { isPublished: false, publicationStatus: 'draft', publicCatalogEligible: false, rightsExpireAtEpochMs: 0, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
@@ -381,9 +382,10 @@ export async function unpublishAdminSeries(
     await updateDoc(seriesRef, { isPublished: false, publicationStatus: 'draft', publicCatalogEligible: false, rightsExpireAtEpochMs: 0, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
     return;
   }
+  let currentStatus = String(series.publicationStatus);
   for (let index = 0; index < audienceEpisodes.length; index += 1) {
     const item = audienceEpisodes[index];
-    const finalStep = index === audienceEpisodes.length - 1 && series.publicationStatus === 'unpublishing';
+    const finalStep = index === audienceEpisodes.length - 1 && currentStatus === 'unpublishing';
     const batch = writeBatch(db);
     batch.update(item.ref, { seriesIsPublished: false, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
     audienceCount -= 1;
