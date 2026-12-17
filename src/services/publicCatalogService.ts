@@ -132,8 +132,8 @@ export async function loadPublicCatalog(): Promise<PublicCatalogResult> {
     const eligible = filterPublicCatalogSeries(parsed).filter((series) =>
       !series.isLegacyDemo &&
       series.episodesLoadError === null &&
-      series.episodes.length === series.publishedToAudienceEpisodesCount &&
-      series.episodes.every((ep) => !isLegacyDemoEpisode(ep.id, series.id) && ep.isPublished && ep.seriesIsPublished && trustedVideoUrl(ep.videoUrl))
+      series.episodes.filter((ep) => ep.isPublished).length === series.publishedToAudienceEpisodesCount &&
+      series.episodes.filter((ep) => ep.isPublished).every((ep) => !isLegacyDemoEpisode(ep.id, series.id) && ep.seriesIsPublished && trustedVideoUrl(ep.videoUrl))
     );
     return { status: 'loaded', catalog: eligible.map(mapSeries).filter((item): item is DramaSeries => item !== null) };
   } catch (error) {
