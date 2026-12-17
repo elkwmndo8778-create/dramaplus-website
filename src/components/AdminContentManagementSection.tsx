@@ -30,6 +30,7 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedSeriesId, setSelectedSeriesId] = useState('');
   const [selectedEpisodeId, setSelectedEpisodeId] = useState('');
+  const [rightsRequiredFieldsMissing, setRightsRequiredFieldsMissing] = useState(false);
   const [seriesMode, setSeriesMode] = useState<'create' | 'update'>('create');
   const [series, setSeries] = useState<AdminSeriesDraftInput>({
     seriesId: '', title: '', description: '', category: 'drama', isFeatured: false, isExclusive: false,
@@ -75,7 +76,7 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
     setSeriesMode('update');
     setSeries({
       seriesId: record.id, title: record.title, description: record.description,
-      category: (['drama','action','romance','comedy','thriller'].includes(record.category) ? record.category : 'drama') as AdminSeriesDraftInput['category'],
+      category: record.category as AdminSeriesDraftInput['category'],
       isFeatured: record.isFeatured, isExclusive: record.isExclusive,
       tagline: record.tagline || undefined, secondaryCategory: (record.secondaryCategory ?? undefined) as AdminSeriesDraftInput['secondaryCategory'],
       coverKey: record.coverKey ?? undefined, coverImageUrl: record.coverImageUrl || undefined,
@@ -85,8 +86,10 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
     setEpisodeSeriesId(record.id);
     setRightsSeriesId(record.id);
     setLifecycleSeriesId(record.id);
+    setRightsRequiredFieldsMissing(false);
     if (profile.isPrimaryOwner && record.rights.status === 'loaded') {
       const r = record.rights.record;
+      setRightsRequiredFieldsMissing(!r.rightsHolder || !r.licenseType || !r.contractReferenceNumber || !r.contractSummaryAndTerms || !r.authorizedRegions || r.licenseValidFromEpochMs === null);
       setRights({
         rightsHolder: r.rightsHolder ?? '', licenseType: (['original','exclusive_license','non_exclusive_license','creative_commons','public_domain'].includes(r.licenseType ?? '') ? r.licenseType : 'original') as AdminSeriesRightsInput['licenseType'],
         contractReferenceNumber: r.contractReferenceNumber ?? '',
@@ -235,10 +238,11 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
         <label className={labelClass}>{ar ? 'ملخص وشروط العقد (10–5000 حرف)' : 'Contract terms summary (10–5000 chars)'}<textarea required minLength={10} maxLength={5000} rows={3} className={fieldClass} value={rights.contractSummaryAndTerms} onChange={e => setRights({...rights, contractSummaryAndTerms:e.target.value})} /></label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <label className={labelClass}>{ar ? 'المناطق المصرح بها' : 'Authorized regions'}<input required className={fieldClass} value={rights.authorizedRegions} onChange={e => setRights({...rights, authorizedRegions:e.target.value})} /></label>
-          <label className={labelClass}>{ar ? 'بداية الترخيص (Epoch ms)' : 'License start (Epoch ms)'}<input required type="number" min="0" className={fieldClass} value={rights.licenseValidFromEpochMs} onChange={e => setRights({...rights, licenseValidFromEpochMs:Number(e.target.value)})} /></label>
+          <label className={labelClass}>{ar ? 'بداية الترخيص (Epoch ms)' : 'License start (Epoch ms)'}<input required type="number" min="0" className={fieldClass} value={rights.licenseValidFromEpochMs} onChange={e => { setRights({...rights, licenseValidFromEpochMs:Number(e.target.value)}); setRightsRequiredFieldsMissing(false); }} /></label>
         </div>
         <label className={labelClass}>{ar ? 'انتهاء الترخيص (اختياري، اتركه فارغاً للدائم)' : 'License expiry (optional; blank means perpetual)'}<input type="number" min={rights.licenseValidFromEpochMs + 1} className={fieldClass} value={rights.licenseExpiresAtEpochMs ?? ''} onChange={e => setRights({...rights, licenseExpiresAtEpochMs:e.target.value ? Number(e.target.value) : null})} /></label>
-        <button disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#8A5A16] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{ar ? 'حفظ الحقوق' : 'Save Rights'}</button>
+        {rightsRequiredFieldsMissing && <p role="alert" className="text-xs text-[#FCD34D]">{ar ? 'بعض الحقول الإلزامية غير موجودة في السجل الحالي. أكملها يدوياً قبل الحفظ.' : 'The existing record is missing required fields. Complete them manually before saving.'}</p>}
+        <button disabled={busy || rightsRequiredFieldsMissing} className="inline-flex items-center gap-2 rounded-xl bg-[#8A5A16] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{ar ? 'حفظ الحقوق' : 'Save Rights'}</button>
       </form>}
       <p className="flex items-start gap-2 text-[11px] leading-5 text-[#A9959A]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#86EFAC]" />{ar ? 'الحفظ لا ينشر المحتوى تلقائياً. النشر وسحب النشر لهما دورة ذرّية مستقلة، وسيظلان معطلين حتى اكتمال تنفيذ واختبار انتقالات النشر.' : 'Saving does not publish content. Publish and unpublish use a separate atomic lifecycle and remain disabled until that workflow is implemented and tested.'}</p>
     </section>
