@@ -99,7 +99,6 @@ export default function App() {
   const [selectedSeriesId, setSelectedSeriesId] = useState<string>('');
   const [publicCatalog, setPublicCatalog] = useState<import('./types/drama').DramaSeries[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
-  const [catalogError, setCatalogError] = useState<string>('');
   const [activeEpisodeNumber, setActiveEpisodeNumber] =
     useState<number>(getInitialEpisodeNum);
   const [discoverInitialGenre, setDiscoverInitialGenre] =
@@ -119,17 +118,14 @@ export default function App() {
       if (result.status === 'loaded') {
         setPublicCatalog(result.catalog);
         setCatalogStatus('loaded');
-        setCatalogError('');
       } else {
         setPublicCatalog([]);
         setCatalogStatus('error');
-        setCatalogError(result.message);
       }
     }).catch((error) => {
       if (!active) return;
       setPublicCatalog([]);
       setCatalogStatus('error');
-      setCatalogError(error instanceof Error ? error.message : 'Catalog read failed');
     });
     return () => { active = false; };
   }, []);
