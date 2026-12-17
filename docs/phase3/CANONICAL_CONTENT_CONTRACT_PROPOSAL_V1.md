@@ -115,6 +115,21 @@ Invariants:
 - `internalNotes`, contact email, contract reference and contract summary remain Primary Owner-only.
 - Rights expiration must be reflected in the server-side publication decision; client-only checks are insufficient.
 
+
+## 5A. Approved Primary Owner authorization decision
+
+Owner decision: APPROVED for an independent Primary Owner identity, separate from the generic `role: 'owner'` role.
+
+For the isolated Phase 3 Emulator fixture, Primary Owner authorization requires all of:
+- Authenticated caller.
+- `admins/{uid}` exists, is enabled, and has `role == 'owner'`.
+- `admins/{uid}.isPrimaryOwner == true`.
+- `app_config/owner_guard.primaryOwnerUid == request.auth.uid`.
+
+A generic owner, admin, or a profile carrying only `isPrimaryOwner: true` without a matching guard MUST NOT access `series_rights/{seriesId}`. Missing or mismatched guard data fails closed. The guard is a single-UID authority; a generic owner role does not confer Primary Owner status.
+
+Evidence boundary: this decision authorizes the Phase 3 proposal and isolated Emulator fixture only. The richer checked-in Android rules snapshot is a reference, not production deployment evidence. The owner-supplied deployed rules still have no rights match and do not enforce this independent Primary Owner check. Production Firebase rules, admin records, owner_guard data, and Auth claims remain unchanged until separately reviewed and explicitly approved for deployment.
+
 ## 6. Production mismatch matrix
 
 | Area | Owner-supplied deployed rules | Proposed contract | Result |
