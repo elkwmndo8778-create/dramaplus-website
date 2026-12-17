@@ -360,10 +360,6 @@ export async function publishAdminSeries(
       updatedByUid: actor.uid,
     });
     await batch.commit();
-    currentStatus = finalStep ? 'draft' : 'unpublishing';
-  }
-  if (audienceEpisodes.length === 1 && series.publicationStatus !== 'unpublishing') {
-    await updateDoc(seriesRef, { isPublished: false, publicationStatus: 'draft', publicCatalogEligible: false, rightsExpireAtEpochMs: 0, updatedAtEpochMs: Date.now(), updatedByUid: actor.uid });
   }
 }
 
@@ -414,5 +410,16 @@ export async function unpublishAdminSeries(
       updatedByUid: actor.uid,
     });
     await batch.commit();
+    currentStatus = 'unpublishing';
+  }
+  if (audienceCount === 0 && currentStatus !== 'draft') {
+    await updateDoc(seriesRef, {
+      isPublished: false,
+      publicationStatus: 'draft',
+      publicCatalogEligible: false,
+      rightsExpireAtEpochMs: 0,
+      updatedAtEpochMs: Date.now(),
+      updatedByUid: actor.uid,
+    });
   }
 }
