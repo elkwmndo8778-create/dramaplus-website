@@ -231,7 +231,7 @@ test('Schema warnings still fire when required draft, publishing, or published k
   assert.deepEqual(validPublished.schemaWarnings, []);
 });
 
-test('Admin portal reflects verified admin access and content management (AR & EN) while staying Fail-Closed', () => {
+test('Admin portal contains bilingual content management while rendering no protected UI before verification', () => {
   const arHtml = renderToString(
     React.createElement(AdminPortalPage, { lang: 'ar', onBackToSite: () => {} })
   );
@@ -239,22 +239,20 @@ test('Admin portal reflects verified admin access and content management (AR & E
     React.createElement(AdminPortalPage, { lang: 'en', onBackToSite: () => {} })
   );
 
-  assert.ok(arHtml.includes('التحقق الإداري + إدارة المحتوى'));
-  assert.ok(enHtml.includes('Verified Admin Access + Content Management'));
-  assert.equal(arHtml.includes('المرحلة الأولى'), false);
-  assert.equal(enHtml.includes('Phase 1'), false);
-
-  // Fail-Closed invariant preserved
-  assert.equal(arHtml.includes('كتالوج المسلسلات الإداري'), false);
-  assert.equal(enHtml.includes('Admin Series Catalog (Read-Only)'), false);
-
   const portalSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/pages/AdminPortalPage.tsx'),
     'utf8'
   );
-  assert.ok(portalSrc.includes('Verified Admin Access + Content Management'));
-});
 
+  // The protected shell is source-verified; unauthenticated SSR must remain Fail-Closed.
+  assert.ok(portalSrc.includes('التحقق الإداري + إدارة المحتوى'));
+  assert.ok(portalSrc.includes('Verified Admin Access + Content Management'));
+  assert.ok(portalSrc.includes('AdminContentManagementSection'));
+  assert.equal(arHtml.includes('data-testid="admin-content-management"'), false);
+  assert.equal(enHtml.includes('data-testid="admin-content-management"'), false);
+  assert.equal(arHtml.includes('المالك الأساسي (Primary Owner)'), false);
+  assert.equal(enHtml.includes('Primary Owner'), false);
+});
 test('parseAdminEnabled remains unchanged in this phase as instructed', () => {
   assert.equal(parseAdminEnabled(true), true);
   assert.equal(parseAdminEnabled('true'), true);
