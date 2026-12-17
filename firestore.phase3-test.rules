@@ -3,16 +3,21 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function adminPath() { return /databases/$(database)/documents/admins/$(request.auth.uid); }
+    function ownerGuardPath() { return /databases/$(database)/documents/app_config/owner_guard; }
     function isAdmin() {
       return signedIn() && exists(adminPath())
         && get(adminPath()).data.enabled == true
         && get(adminPath()).data.role in ['owner', 'admin'];
     }
-    // TEST ASSUMPTION ONLY: role=owner represents Primary Owner in this fixture.
+    // Primary Owner is independently verified; role=owner alone is never sufficient.
+    // This fixture mirrors the owner_guard pattern in the checked-in reference rules;
+    // it is NOT a claim that this reference ruleset is deployed to production.
     function isPrimaryOwner() {
-      return signedIn() && exists(adminPath())
+      return signedIn() && exists(adminPath()) && exists(ownerGuardPath())
         && get(adminPath()).data.enabled == true
-        && get(adminPath()).data.role == 'owner';
+        && get(adminPath()).data.role == 'owner'
+        && get(adminPath()).data.isPrimaryOwner == true
+        && get(ownerGuardPath()).data.primaryOwnerUid == request.auth.uid;
     }
     function validSeries(id) {
       let d = request.resource.data;
