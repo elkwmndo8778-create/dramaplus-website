@@ -19,6 +19,32 @@ service cloud.firestore {
         && get(adminPath()).data.isPrimaryOwner == true
         && get(ownerGuardPath()).data.primaryOwnerUid == request.auth.uid;
     }
+    function rightsPath(id) { return /databases/$(database)/documents/series_rights/$(id); }
+    function validRightsForPublication(id) {
+      let r = get(rightsPath(id)).data;
+      return exists(rightsPath(id))
+        && r.seriesId == id
+        && r.rightsHolder is string && r.rightsHolder.size() > 0
+        && r.licenseType in ['original','exclusive_license','non_exclusive_license']
+        && r.licenseValidFromEpochMs is int
+        && (r.licenseExpiresAtEpochMs == null || r.licenseExpiresAtEpochMs is int)
+        && r.licenseValidFromEpochMs <= request.time.toMillis()
+        && (r.licenseExpiresAtEpochMs == null || r.licenseExpiresAtEpochMs > request.time.toMillis());
+    }
+    function validSeriesTransition(id) {
+      let oldStatus = resource.data.publicationStatus;
+      let newStatus = request.resource.data.publicationStatus;
+      return (
+        (oldStatus == 'draft' && newStatus in ['draft','published'])
+        || (oldStatus == 'published' && newStatus in ['published','archived'])
+        || (oldStatus == 'archived' && newStatus == 'archived')
+      )
+      && (newStatus != 'published' || (
+        request.resource.data.publicCatalogEligible == true
+        && request.resource.data.publishedEpisodesCount > 0
+        && validRightsForPublication(id)
+      ));
+    }
     function validSeries(id) {
       let d = request.resource.data;
       return d.keys().hasAll([
@@ -84,7 +110,7 @@ service cloud.firestore {
     }
     match /series/{seriesId} {
       allow get, list: if signedIn();
-      allow create, update: if isAdmin() && validSeries(seriesId);
+      allow create: if isAdmin() && validSeries(seriesId)\n        && request.resource.data.publicationStatus == 'draft';\n      allow update: if isAdmin() && validSeries(seriesId)\n        && resource.data.seriesId == request.resource.data.seriesId\n        && validSeriesTransition(seriesId);
       allow delete: if isAdmin()
         && resource.data.publicationStatus == 'draft'
         && resource.data.totalEpisodesCount == 0
