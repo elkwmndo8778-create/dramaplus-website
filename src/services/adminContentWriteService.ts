@@ -136,6 +136,13 @@ function assertSeriesMetadataEditable(data: Record<string, unknown>): void {
   }
 }
 
+function assertDraftSeries(data: Record<string, unknown>): void {
+  if (data.publicationStatus !== 'draft' || data.isPublished !== false ||
+      data.publicCatalogEligible === true) {
+    throw new Error('SERIES_NOT_EDITABLE_IN_DRAFT');
+  }
+}
+
 export async function createAdminSeriesDraft(
   profile: VerifiedAdminProfile,
   input: AdminSeriesDraftInput
