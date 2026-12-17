@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "rules": "docs/reference/android-schema/firestore_8eb97a23.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    }
+  }
+}
