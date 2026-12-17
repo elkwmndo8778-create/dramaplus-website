@@ -338,12 +338,24 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
                 : 'w-full max-w-[265px] sm:max-w-[350px] aspect-[9/16] my-4 rounded-lg border border-[#32141B]'
             }`}
           >
-            <canvas
-              ref={canvasRef}
-              width={aspectMode === 'cinema' ? 1280 : 720}
-              height={aspectMode === 'cinema' ? 720 : 1280}
-              className="w-full h-full object-cover block"
-            />
+            {episode.videoUrl ? (
+              <video
+                key={episode.id}
+                src={episode.videoUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full h-full object-contain bg-black"
+                aria-label={`${series.title[lang]} - ${episode.title[lang]}`}
+              />
+            ) : (
+              <canvas
+                ref={canvasRef}
+                width={aspectMode === 'cinema' ? 1280 : 720}
+                height={aspectMode === 'cinema' ? 720 : 1280}
+                className="w-full h-full object-cover block"
+              />
+            )}
 
             {/* Synchronized Bilingual Subtitles Overlay */}
             {subtitleMode !== 'off' && activeCue && (
@@ -383,8 +395,8 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
           </div>
         </div>
 
-        {/* Transport & Timeline Controls */}
-        <div className="p-4 bg-[#0D0608] border-t border-[#240F14] space-y-3">
+        {/* Legacy preview transport controls are only used by the explicit sample preview. */}
+        {!episode.videoUrl && <div className="p-4 bg-[#0D0608] border-t border-[#240F14] space-y-3">
           {/* Interactive Scrub Timeline */}
           <div className="flex items-center gap-3">
             <span className="text-xs font-mono-tabular text-[#B8A6A9] w-12 text-end shrink-0">
@@ -538,7 +550,7 @@ export const CinemaPreviewPlayer: React.FC<CinemaPreviewPlayerProps> = ({
       </div>
 
       {/* Quiet Unboxed Demonstration Engine Notice */}
-      <p className="text-xs text-[#8F7A7E]">{t.demoPlayerNotice}</p>
+      {!episode.videoUrl && <p className="text-xs text-[#8F7A7E]">{t.demoPlayerNotice}</p>}
     </div>
   );
 };
