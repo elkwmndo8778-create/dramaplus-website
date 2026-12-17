@@ -110,7 +110,11 @@ service cloud.firestore {
     }
     match /series/{seriesId} {
       allow get, list: if signedIn();
-      allow create: if isAdmin() && validSeries(seriesId)\n        && request.resource.data.publicationStatus == 'draft';\n      allow update: if isAdmin() && validSeries(seriesId)\n        && resource.data.seriesId == request.resource.data.seriesId\n        && validSeriesTransition(seriesId);
+      allow create: if isAdmin() && validSeries(seriesId)
+        && request.resource.data.publicationStatus == 'draft';
+      allow update: if isAdmin() && validSeries(seriesId)
+        && resource.data.seriesId == request.resource.data.seriesId
+        && validSeriesTransition(seriesId);
       allow delete: if isAdmin()
         && resource.data.publicationStatus == 'draft'
         && resource.data.totalEpisodesCount == 0
