@@ -418,14 +418,17 @@ service cloud.firestore {
 
     // Verifies both existence delta (-1, 0, +1) and isPublished delta (-1, 0, +1) of an episode in one pass while in 'draft'
     function isEpisodeCounterDeltaMatch(seriesId, episodeId, oldData, newData) {
-      let beforeEp = get(episodeDocPath(seriesId, episodeId));
-      let afterEp = getAfter(episodeDocPath(seriesId, episodeId));
+      let episodePath = episodeDocPath(seriesId, episodeId);
+      let beforeExists = exists(episodePath);
+      let afterExists = existsAfter(episodePath);
+      let beforeEp = beforeExists ? get(episodePath) : null;
+      let afterEp = afterExists ? getAfter(episodePath) : null;
       return episodeId is string
         && (newData.totalEpisodesCount - oldData.get('totalEpisodesCount', 0))
-            == ((afterEp != null ? 1 : 0) - (beforeEp != null ? 1 : 0))
+            == ((afterExists ? 1 : 0) - (beforeExists ? 1 : 0))
         && (newData.publishedEpisodesCount - oldData.get('publishedEpisodesCount', 0))
-            == ((afterEp != null && afterEp.data.isPublished == true ? 1 : 0)
-                - (beforeEp != null && beforeEp.data.isPublished == true ? 1 : 0));
+            == ((afterExists && afterEp.data.isPublished == true ? 1 : 0)
+                - (beforeExists && beforeEp.data.isPublished == true ? 1 : 0));
     }
 
     // Verifies that the exact episode lastMutatedEpisodeId flipped seriesIsPublished (!expectedAfterVal -> expectedAfterVal)
