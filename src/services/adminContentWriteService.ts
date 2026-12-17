@@ -120,9 +120,20 @@ function isTrustedVideoUrl(value: string): boolean {
     || /^https:\/\/(?:firebasestorage\.googleapis\.com\/v0\/b\/|storage\.googleapis\.com\/)[^?#\s]+\.(?:mp4|m3u8|mpd|webm)(?:\?[a-zA-Z0-9_=&%.-]*)?$/i.test(value);
 }
 
-function assertDraftSeries(data: Record<string, unknown>): void {
-  if (data.publicationStatus !== 'draft' || data.isPublished !== false ||
-      data.publicCatalogEligible === true) throw new Error('SERIES_NOT_EDITABLE_IN_DRAFT');
+function assertSeriesMetadataEditable(data: Record<string, unknown>): void {
+  // Firestore Rules permit descriptive metadata edits in draft/published only.
+  // Publication transitions and counter changes remain exclusively in lifecycle operations.
+  if (!['draft', 'published'].includes(String(data.publicationStatus))) {
+    throw new Error('SERIES_METADATA_NOT_EDITABLE_DURING_TRANSITION');
+  }
+  if (data.publicationStatus === 'published' &&
+      (data.isPublished !== true || data.publicCatalogEligible !== true)) {
+    throw new Error('PUBLISHED_SERIES_STATE_INCONSISTENT');
+  }
+  if (data.publicationStatus === 'draft' &&
+      (data.isPublished !== false || data.publicCatalogEligible === true)) {
+    throw new Error('DRAFT_SERIES_STATE_INCONSISTENT');
+  }
 }
 
 export async function createAdminSeriesDraft(
@@ -170,7 +181,7 @@ export async function updateAdminSeriesDraft(
   const snapshot = await getDocFromServer(ref);
   if (!snapshot.exists()) throw new Error('SERIES_NOT_FOUND');
   const current = snapshot.data() as Record<string, unknown>;
-  assertDraftSeries(current);
+  assertSeriesMetadataEditable(current);
   const payload: Record<string, unknown> = {
     title: valid.title.trim(),
     description: valid.description.trim(),
