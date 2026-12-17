@@ -7,7 +7,7 @@ on:
     paths:
       - 'firebase.phase3-emulator.json'
       - 'firestore.phase3-test.rules'
-      - 'src/services/__tests__/phase3FirestoreRules.emulator.test.ts'
+      - 'src/services/__tests__/phase3FirestoreRules.emulator.ts'
       - 'src/types/firebase-rules-unit-testing.d.ts'
       - '.github/workflows/phase3-firestore-emulator.yml'
   pull_request:
@@ -16,7 +16,7 @@ on:
     paths:
       - 'firebase.phase3-emulator.json'
       - 'firestore.phase3-test.rules'
-      - 'src/services/__tests__/phase3FirestoreRules.emulator.test.ts'
+      - 'src/services/__tests__/phase3FirestoreRules.emulator.ts'
       - '.github/workflows/phase3-firestore-emulator.yml'
 
 permissions:
@@ -59,4 +59,4 @@ jobs:
           --project demo-drama-plus-phase3
           --config firebase.phase3-emulator.json
           --only firestore
-          "node --import tsx --test src/services/__tests__/phase3FirestoreRules.emulator.test.ts"
+          "node --import tsx --test src/services/__tests__/phase3FirestoreRules.emulator.ts"
