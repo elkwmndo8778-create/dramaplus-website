@@ -21,6 +21,9 @@ type Props = { lang: Language; profile: VerifiedAdminProfile };
 const fieldClass = 'w-full rounded-xl border border-[#43202C] bg-[#0B0508] px-3 py-2.5 text-sm text-white placeholder:text-[#806D72] outline-none focus:border-[#C2415B]';
 const labelClass = 'block text-xs font-semibold text-[#CDBCC0] mb-1.5';
 
+// Keep audience publication closed until deployed Firebase rules are independently verified.
+const PUBLICATION_CONTROLS_ENABLED = false;
+
 export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }) => {
   const ar = lang === 'ar';
   const [busy, setBusy] = useState(false);
@@ -222,8 +225,8 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
         <p className="text-[11px] leading-5 text-[#B9A78D]">{ar ? 'يتم تنفيذ انتقالات الحالة خطوة بخطوة وبشكل ذري مع تحديث كل حلقة والعدادات. النشر النهائي يتطلب المالك الأساسي وحقوقاً سارية وحلقة معتمدة واحدة على الأقل.' : 'Transitions run step-by-step in atomic batches, synchronizing each episode and the parent counters. Final publication requires the Primary Owner, current rights, and at least one approved episode.'}</p>
         <label className={labelClass}>{ar ? 'معرّف المسلسل' : 'Series ID'}<input required className={fieldClass} value={lifecycleSeriesId} onChange={e => setLifecycleSeriesId(e.target.value)} /></label>
         <div className="flex flex-wrap gap-2">
-          {profile.isPrimaryOwner && <button type="button" disabled={busy} onClick={() => void run(() => publishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'اكتملت عملية النشر.' : 'Publication completed.')} className="rounded-xl bg-[#17613B] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'نشر المسلسل' : 'Publish Series'}</button>}
-          <button type="button" disabled={busy} onClick={() => void run(() => unpublishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'تم سحب النشر.' : 'Series unpublished.')} className="rounded-xl bg-[#7C2D12] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'سحب النشر' : 'Unpublish Series'}</button>
+          {profile.isPrimaryOwner && <button type="button" disabled={busy || !PUBLICATION_CONTROLS_ENABLED} onClick={() => void run(() => publishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'اكتملت عملية النشر.' : 'Publication completed.')} className="rounded-xl bg-[#17613B] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'نشر المسلسل' : 'Publish Series'}</button>}
+          <button type="button" disabled={busy || !PUBLICATION_CONTROLS_ENABLED} onClick={() => void run(() => unpublishAdminSeries(profile, lifecycleSeriesId.trim()), ar ? 'تم سحب النشر.' : 'Series unpublished.')} className="rounded-xl bg-[#7C2D12] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{ar ? 'سحب النشر' : 'Unpublish Series'}</button>
         </div>
       </div>
 
@@ -244,7 +247,7 @@ export const AdminContentManagementSection: React.FC<Props> = ({ lang, profile }
         {rightsRequiredFieldsMissing && <p role="alert" className="text-xs text-[#FCD34D]">{ar ? 'بعض الحقول الإلزامية غير موجودة في السجل الحالي. أكملها يدوياً قبل الحفظ.' : 'The existing record is missing required fields. Complete them manually before saving.'}</p>}
         <button disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#8A5A16] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{ar ? 'حفظ الحقوق' : 'Save Rights'}</button>
       </form>}
-      <p className="flex items-start gap-2 text-[11px] leading-5 text-[#A9959A]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#86EFAC]" />{ar ? 'الحفظ لا ينشر المحتوى تلقائياً. النشر وسحب النشر لهما دورة ذرّية مستقلة، وسيظلان معطلين حتى اكتمال تنفيذ واختبار انتقالات النشر.' : 'Saving does not publish content. Publish and unpublish use a separate atomic lifecycle and remain disabled until that workflow is implemented and tested.'}</p>
+      <p className="flex items-start gap-2 text-[11px] leading-5 text-[#A9959A]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#86EFAC]" />{ar ? 'الحفظ لا ينشر المحتوى تلقائياً. أزرار النشر وسحب النشر معطلة مؤقتاً حتى التحقق المستقل من قواعد Firestore المنشورة على بيئة الإنتاج.' : 'Saving does not publish content. Publish and unpublish remain disabled until deployed production Firestore rules are independently verified.'}</p>
     </section>
   );
 };
