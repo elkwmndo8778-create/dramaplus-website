@@ -63,3 +63,24 @@ test('filters a mixed catalog without mutating the source array', () => {
   assert.deepEqual(result, [valid]);
   assert.equal(input.length, 3);
 });
+
+
+test('admin publication controls remain disabled until production Firestore rules are independently verified', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const source = readFileSync(
+    resolve(process.cwd(), 'src/components/AdminContentManagementSection.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /const PUBLICATION_CONTROLS_ENABLED = false;/);
+  assert.match(
+    source,
+    /disabled=\{busy \|\| !PUBLICATION_CONTROLS_ENABLED\} onClick=\{\(\) => void run\(\(\) => publishAdminSeries/,
+  );
+  assert.match(
+    source,
+    /disabled=\{busy \|\| !PUBLICATION_CONTROLS_ENABLED\} onClick=\{\(\) => void run\(\(\) => unpublishAdminSeries/,
+  );
+  assert.match(source, /deployed production Firestore rules are independently verified/i);
+});
