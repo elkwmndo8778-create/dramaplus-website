@@ -235,6 +235,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const pushRouteHistory = (route: PageRoute) => {
+    try {
+      const targetUrl = buildSyncedRouteUrl(route, window.location);
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (currentUrl !== targetUrl) {
+        window.history.pushState({ route }, '', targetUrl);
+      }
+    } catch {
+      // Keep in-app navigation working if the History API is unavailable.
+    }
+  };
+
   const handleNavigate = (
     route: PageRoute,
     legalSection?: 'privacy' | 'terms'
@@ -245,12 +257,14 @@ export default function App() {
     if (route === 'legal' && legalSection) {
       setLegalInitialSection(legalSection);
     }
+    pushRouteHistory(route);
     setCurrentRoute(route);
     scrollToTop();
   };
 
   const handleSelectSeries = (seriesId: string) => {
     setSelectedSeriesId(seriesId);
+    pushRouteHistory('details');
     setCurrentRoute('details');
     scrollToTop();
   };
@@ -258,12 +272,14 @@ export default function App() {
   const handleWatchSeries = (seriesId: string, episodeNumber = 1) => {
     setSelectedSeriesId(seriesId);
     setActiveEpisodeNumber(episodeNumber);
+    pushRouteHistory('watch');
     setCurrentRoute('watch');
     scrollToTop();
   };
 
   const handleNavigateDiscoverWithGenre = (genre: GenreKey) => {
     setDiscoverInitialGenre(genre);
+    pushRouteHistory('discover');
     setCurrentRoute('discover');
     scrollToTop();
   };
