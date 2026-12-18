@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Menu, X, Smartphone, Globe } from 'lucide-react';
+import { Download, Menu, X, Globe } from 'lucide-react';
 import { Language, PageRoute } from '../types/drama';
 import { UI_TEXT } from '../data/translations';
 import { BrandLogo } from './BrandLogo';
@@ -10,7 +10,6 @@ interface TopBarProps {
   onNavigate: (route: PageRoute, legalSection?: 'privacy' | 'terms') => void;
   onToggleLanguage: () => void;
   onRequestAppDownload: () => void;
-  onOpenMobilePreview?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -19,7 +18,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onNavigate,
   onToggleLanguage,
   onRequestAppDownload,
-  onOpenMobilePreview,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const t = UI_TEXT[lang];
@@ -264,20 +262,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
             {/* Bottom Actions inside Drawer */}
             <div className="space-y-3 pt-6 border-t border-[#220E14]">
-              {onOpenMobilePreview && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    onOpenMobilePreview();
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#181016] hover:bg-[#24151F] border border-[#3B1926] text-xs font-semibold text-[#F87171] flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Smartphone className="w-4 h-4 shrink-0" />
-                  <span>{t.nav.mobilePreviewBtn}</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={() => {
