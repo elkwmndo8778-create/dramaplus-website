@@ -4,7 +4,6 @@ import {
   DramaSeries,
   GenreKey,
   Language,
-  LicensingModelKey,
 } from '../types/drama';
 import { GENRE_CATEGORIES } from '../data/catalog';
 import { UI_TEXT } from '../data/translations';
@@ -29,18 +28,10 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedGenre, setSelectedGenre] = useState<GenreKey>(initialGenre);
-  const [selectedLicensing, setSelectedLicensing] =
-    useState<LicensingModelKey>('all');
 
   const filteredCatalog = useMemo(() => {
     return catalog.filter((series) => {
       if (selectedGenre !== 'all' && series.genreKey !== selectedGenre) {
-        return false;
-      }
-      if (
-        selectedLicensing !== 'all' &&
-        series.licensingKey !== selectedLicensing
-      ) {
         return false;
       }
       if (searchQuery.trim() !== '') {
@@ -67,12 +58,11 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
       }
       return true;
     });
-  }, [catalog, selectedGenre, selectedLicensing, searchQuery]);
+  }, [catalog, selectedGenre, searchQuery]);
 
   const handleReset = () => {
     setSearchQuery('');
     setSelectedGenre('all');
-    setSelectedLicensing('all');
   };
 
   return (
@@ -122,7 +112,7 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
           )}
         </div>
 
-        {/* Genre & Licensing Filter Buttons */}
+        {/* Genre Filter Buttons */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
           {/* Interactive Genre Filter Segmented Bar */}
           <div className="space-y-1.5">
@@ -147,43 +137,13 @@ export const DiscoverPage: React.FC<DiscoverPageProps> = ({
             </div>
           </div>
 
-          {/* Interactive Licensing Model Segmented Bar */}
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-[#8F7A7E]">
-              {t.licensingFilterLabel}
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { key: 'all', label: t.allLicensing },
-                  { key: 'exclusive', label: t.exclusiveLicensing },
-                  { key: 'revenue_share', label: t.revenueShareLicensing },
-                ] as { key: LicensingModelKey; label: string }[]
-              ).map((lic) => (
-                <button
-                  key={lic.key}
-                  type="button"
-                  onClick={() => setSelectedLicensing(lic.key)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    selectedLicensing === lic.key
-                      ? 'bg-[#D97706] text-white'
-                      : 'bg-[#180A0E] text-[#B8A6A9] hover:text-white hover:bg-[#240F15]'
-                  }`}
-                >
-                  {lic.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 
       {/* Results Header & Reset */}
       <div className="flex items-center justify-between text-xs text-[#9E888C]">
         <span>{t.resultsCount(filteredCatalog.length)}</span>
-        {(selectedGenre !== 'all' ||
-          selectedLicensing !== 'all' ||
-          searchQuery.trim() !== '') && (
+        {(selectedGenre !== 'all' || searchQuery.trim() !== '') && (
           <button
             type="button"
             onClick={handleReset}
