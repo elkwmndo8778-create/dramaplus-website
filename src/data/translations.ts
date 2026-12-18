@@ -261,7 +261,7 @@ export const UI_TEXT: Record<
     discover: {
       title: 'Discover Series',
       subtitle:
-        'Search and filter the Drama Plus sample distribution catalog by genre, licensing structure, or production keywords.',
+        'Search the Drama Plus sample distribution catalog by genre or production keywords.',
       searchPlaceholder: 'Search by title, director, theme, or cast...',
       genreFilterLabel: 'Genre',
       licensingFilterLabel: 'Distribution Model',
@@ -273,7 +273,7 @@ export const UI_TEXT: Record<
       resetFilters: 'Reset Filters',
       noResultsTitle: 'No matching drama series found',
       noResultsBody:
-        'Adjust your search keywords or reset active genre and licensing filters to view all sample titles.',
+        'Adjust your search keywords or reset the active genre filter to view all sample titles.',
     },
     details: {
       backToCatalog: 'Back to Catalog',
@@ -515,7 +515,7 @@ export const UI_TEXT: Record<
     discover: {
       title: 'استكشف المسلسلات',
       subtitle:
-        'ابحث وصفِّ كتالوج التوزيع التجريبي في دراما بلس حسب التصنيف أو نموذج الترخيص أو الكلمات المفتاحية.',
+        'ابحث في كتالوج التوزيع التجريبي في دراما بلس حسب التصنيف أو الكلمات المفتاحية.',
       searchPlaceholder: 'ابحث بالعنوان، المخرج، الموضوع، أو طاقم التمثيل...',
       genreFilterLabel: 'التصنيف',
       licensingFilterLabel: 'نموذج التوزيع',
@@ -526,7 +526,7 @@ export const UI_TEXT: Record<
       resetFilters: 'إعادة ضبط الفلاتر',
       noResultsTitle: 'لم يتم العثور على أعمال مطابقة',
       noResultsBody:
-        'يرجى تعديل كلمات البحث أو إعادة ضبط فلاتر التصنيف والترخيص لعرض كافة العناوين التجريبية.',
+        'يرجى تعديل كلمات البحث أو إعادة ضبط فلتر التصنيف لعرض كافة العناوين التجريبية.',
     },
     details: {
       backToCatalog: 'العودة إلى الكتالوج',
