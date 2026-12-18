@@ -4,16 +4,13 @@
  */
 
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Smartphone, X } from 'lucide-react';
+
 import { GenreKey, Language, PageRoute } from './types/drama';
 import { SAMPLE_CATALOG } from './data/catalog';
 import { UI_TEXT } from './data/translations';
 import { TopBar } from './components/TopBar';
 import { Footer } from './components/Footer';
-import {
-  AppComingSoonModal,
-  MobileReferencePreviewCard,
-} from './components/MobileHeaderFooterPreviewModal';
+import { AppComingSoonModal } from './components/MobileHeaderFooterPreviewModal';
 import { HomePage } from './pages/HomePage';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { DramaDetailsPage } from './pages/DramaDetailsPage';
@@ -118,8 +115,6 @@ export default function App() {
     'privacy' | 'terms'
   >(getInitialLegalTab);
   const [isDownloadModalOpen, setIsDownloadModalOpen] =
-    useState<boolean>(false);
-  const [isMobilePreviewOpen, setIsMobilePreviewOpen] =
     useState<boolean>(false);
 
   // Synchronize HTML dir ("rtl" / "ltr"), lang attributes, and localStorage persistence
@@ -250,7 +245,6 @@ export default function App() {
     if (route === 'legal' && legalSection) {
       setLegalInitialSection(legalSection);
     }
-    setIsMobilePreviewOpen(false);
     setCurrentRoute(route);
     scrollToTop();
   };
@@ -294,10 +288,9 @@ export default function App() {
         onNavigate={handleNavigate}
         onToggleLanguage={toggleLanguage}
         onRequestAppDownload={() => setIsDownloadModalOpen(true)}
-        onOpenMobilePreview={() => setIsMobilePreviewOpen(true)}
       />
 
-      {/* Sub-Header Utility Bar: Explicit Demo Disclaimer + Mobile Language Toggle + Mobile Preview Trigger */}
+      {/* Sub-Header Utility Bar: Explicit Demo Disclaimer + Mobile Language Toggle */}
       <div
         dir={isAr ? 'rtl' : 'ltr'}
         className="w-full bg-[#11060B] border-b border-[#280F18] px-3 sm:px-6 py-2.5"
@@ -313,14 +306,6 @@ export default function App() {
               className="md:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#181218] hover:bg-[#241A24] border border-[#342634] text-white font-semibold transition-colors cursor-pointer"
             >
               <span>{t.nav.switchLang}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsMobilePreviewOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#240B14] hover:bg-[#35101D] border border-[#4A1728] text-[#F87171] font-semibold transition-colors cursor-pointer"
-            >
-              <Smartphone className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.nav.mobilePreviewBtn}</span>
             </button>
           </div>
         </div>
@@ -422,45 +407,7 @@ export default function App() {
         onClose={() => setIsDownloadModalOpen(false)}
       />
 
-      {/* Full Mobile Viewport Header & Footer Preview Modal */}
-      {isMobilePreviewOpen && (
-        <div
-          dir={isAr ? 'rtl' : 'ltr'}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-xs p-4 overflow-y-auto"
-          onClick={() => setIsMobilePreviewOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-[440px] my-auto space-y-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between bg-[#12070C] border border-[#34141F] rounded-2xl px-4 py-2.5">
-              <span className="text-xs font-bold text-white flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-[#E11D38]" />
-                <span>{t.modal.mobilePreviewHeader}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsMobilePreviewOpen(false)}
-                aria-label={t.modal.closeLabel}
-                className="w-8 h-8 rounded-xl bg-[#1D0D14] text-[#C8CBD4] hover:text-white flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="max-h-[82vh] overflow-y-auto rounded-3xl">
-              <MobileReferencePreviewCard
-                lang={lang}
-                onNavigate={handleNavigate}
-                onRequestAppDownload={() => {
-                  setIsMobilePreviewOpen(false);
-                  setIsDownloadModalOpen(true);
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

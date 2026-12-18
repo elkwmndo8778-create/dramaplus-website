@@ -16,7 +16,6 @@ export const UI_TEXT: Record<
       downloadAppNow: string;
       openMenu: string;
       closeMenu: string;
-      mobilePreviewBtn: string;
     };
     demoBanner: string;
     hero: {
@@ -232,7 +231,6 @@ export const UI_TEXT: Record<
       downloadAppNow: 'Download App Now',
       openMenu: 'Open navigation menu',
       closeMenu: 'Close menu',
-      mobilePreviewBtn: 'Mobile Header & Footer Preview',
     },
     demoBanner:
       'Demonstration Catalog Notice · All titles, posters, and interactive episode previews represent sample distribution content.',
@@ -487,7 +485,6 @@ export const UI_TEXT: Record<
       downloadAppNow: 'حمّل التطبيق الآن',
       openMenu: 'فتح القائمة الجانبية',
       closeMenu: 'إغلاق القائمة',
-      mobilePreviewBtn: 'معاينة الهيدر والفوتر على شاشة الهاتف',
     },
     demoBanner:
       'تنبيه هام: جميع المسلسلات والشخصيات وبيانات الإنتاج وحقوق التوزيع المعروضة في هذا الموقع هي أمثلة تجريبية وتوضيحية فقط، وليست محتوى مرخصاً أو شراكات مؤكدة.',
