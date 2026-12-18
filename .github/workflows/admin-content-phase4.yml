@@ -12,6 +12,7 @@ on:
       - "firebase.json"
       - "tsconfig*.json"
       - "wrangler.jsonc"
+      - "index.html"
       - ".github/workflows/admin-content-phase4.yml"
   pull_request:
     branches:
@@ -24,6 +25,7 @@ on:
       - "firebase.json"
       - "tsconfig*.json"
       - "wrangler.jsonc"
+      - "index.html"
       - ".github/workflows/admin-content-phase4.yml"
 
 permissions:
